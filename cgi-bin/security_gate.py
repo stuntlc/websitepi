@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Fail closed when protected CGI endpoints lack an authorized HTTPS session."""
+"""Fail closed when protected CGI endpoints lack an authorized session."""
 import json
+import os
 import sys
 
 from security_access import authorized, same_origin
@@ -9,7 +10,8 @@ from security_access import authorized, same_origin
 def require_access(response_type="text"):
     try:
         allowed = same_origin() and authorized()
-        error = "A trusted client certificate and trusted device are required over HTTPS."
+        error = ("A trusted LAN device is required." if os.environ.get("WEBSITEPI_SEC_HTTP") == "1"
+                 else "A trusted client certificate and trusted device are required over HTTPS.")
     except (OSError, ValueError, RuntimeError) as exc:
         allowed = False
         error = "SEC access check failed: " + str(exc)

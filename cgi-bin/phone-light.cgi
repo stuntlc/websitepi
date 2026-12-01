@@ -19,7 +19,7 @@ def respond(payload):
 def main():
     try:
         if not same_origin() or not authorized():
-            raise PermissionError("Trusted client certificate and device required.")
+            raise PermissionError("Trusted device required.")
         method = os.environ.get("REQUEST_METHOD", "")
         if method == "GET":
             request = {"action": "status"}

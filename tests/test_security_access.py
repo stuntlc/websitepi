@@ -41,6 +41,21 @@ class SecurityAccessTests(unittest.TestCase):
         self.assertFalse(security_access.same_origin(dict(environ, HTTP_ORIGIN="https://other.local:8443")))
         self.assertFalse(security_access.same_origin(dict(environ, HTTP_SEC_FETCH_SITE="cross-site")))
 
+    def test_explicit_http_mode_requires_trusted_lan_device(self):
+        mac = "02:11:22:33:44:55"
+        environ = {"WEBSITEPI_SEC_HTTP": "1", "REMOTE_ADDR": "10.0.0.77"}
+        with mock.patch.object(security_access, "trusted_devices", return_value={mac}):
+            self.assertTrue(security_access.authorized(environ, observed_mac=mac))
+            self.assertFalse(security_access.authorized(environ, observed_mac=None))
+            self.assertFalse(security_access.authorized(environ, observed_mac="02:11:22:33:44:66"))
+            self.assertFalse(security_access.authorized(dict(environ, REMOTE_ADDR="192.168.1.1"),
+                                                        observed_mac=mac))
+            self.assertFalse(security_access.authorized(dict(environ, REMOTE_ADDR="bad"),
+                                                        observed_mac=mac))
+            self.assertFalse(security_access.authorized({"REMOTE_ADDR": "10.0.0.77",
+                                                         "HTTP_WEBSITEPI_SEC_HTTP": "1"},
+                                                        observed_mac=mac))
+
     def test_certificate_must_match_the_trusted_device_and_https(self):
         fingerprint = "a" * 64
         mac = "02:11:22:33:44:55"

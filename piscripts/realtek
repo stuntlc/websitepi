@@ -1,13 +1,164 @@
-#!/bin/sh
+#!/usr/bin/env python3
+"""Start the Realtek web interface through its serial console."""
+import fcntl
+import http.client
+import os
+import re
+import select
+import subprocess
+import sys
+import termios
+import time
+import tty
 
-echo "Configure serial port"
-stty -F /dev/ttyUSB0 38400 cs8 -parenb -cstopb cread clocal echo icanon icrnl onlcr
 
-echo "Send ENTER"
-printf '\r' > /dev/ttyUSB0
+PORT = "/dev/ttyUSB0"
+HOST = "192.168.100.254"
+INTERRUPT_TIMEOUT = 1
+PROMPT_TIMEOUT = 5
+START_TIMEOUT = 10
+PROCESS_COMMAND = b"printf '\\n__WEBSITEPI_PS_BEGIN__\\n'; ps; printf '\\n__WEBSITEPI_PS_END__\\n'\r"
 
-echo "Send webs&"
-printf 'webs&' > /dev/ttyUSB0
 
-echo "Send ENTER again"
-printf '\r' > /dev/ttyUSB0
+def web_available():
+    connection = http.client.HTTPConnection(HOST, timeout=3)
+    try:
+        connection.request("GET", "/syslog.asp", headers={"Connection": "close"})
+        response = connection.getresponse()
+        if response.status != 200:
+            raise RuntimeError("Realtek web server responded with HTTP %d; no command sent." % response.status)
+        return True
+    except ConnectionRefusedError:
+        return False
+    finally:
+        connection.close()
+
+
+def serial_holders():
+    result = subprocess.run(["fuser", PORT], capture_output=True, text=True, timeout=3)
+    if result.returncode not in (0, 1) or (result.returncode == 1 and result.stderr.strip()):
+        raise RuntimeError("Cannot check serial port: " + (result.stderr.strip() or "fuser failed"))
+    return {int(pid) for pid in result.stdout.split()}
+
+
+def wait_for_prompt(fd, timeout):
+    data = bytearray()
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        ready, _, _ = select.select([fd], [], [], max(0, deadline - time.monotonic()))
+        if not ready:
+            break
+        try:
+            chunk = os.read(fd, 8192)
+        except BlockingIOError:
+            continue
+        if not chunk:
+            raise RuntimeError("Realtek serial console disconnected.")
+        data.extend(chunk)
+        if len(data) > 131072:
+            raise RuntimeError("Realtek serial response is too large.")
+        if re.search(rb"(?:^|[\r\n])#(?:[ \t\r\n]|$)", data):
+            return True
+    return False
+
+
+def send(fd, data):
+    if os.write(fd, data) != len(data):
+        raise RuntimeError("Incomplete serial command; check the Realtek manually before retrying.")
+
+
+def web_process_running(fd):
+    termios.tcflush(fd, termios.TCIFLUSH)
+    send(fd, PROCESS_COMMAND)
+    termios.tcdrain(fd)
+    data = bytearray()
+    deadline = time.monotonic() + 8
+    pattern = rb"(?:^|[\r\n])__WEBSITEPI_PS_BEGIN__\r?\n(.*?)(?:^|[\r\n])__WEBSITEPI_PS_END__\r?\n"
+    while time.monotonic() < deadline:
+        ready, _, _ = select.select([fd], [], [], max(0, deadline - time.monotonic()))
+        if not ready:
+            break
+        try:
+            chunk = os.read(fd, 8192)
+        except BlockingIOError:
+            continue
+        if not chunk:
+            raise RuntimeError("Realtek serial console disconnected.")
+        data.extend(chunk)
+        if len(data) > 131072:
+            raise RuntimeError("Realtek process list is too large.")
+        match = re.search(pattern, data, re.S | re.M)
+        if match:
+            output = match.group(1)
+            if not re.search(rb"\bPID\b", output):
+                raise RuntimeError("Could not verify the Realtek process list; no web command sent.")
+            return bool(re.search(rb"(?<![A-Za-z0-9_])webs(?![A-Za-z0-9_])", output))
+    raise RuntimeError("Could not read the Realtek process list; no web command sent.")
+
+
+def start():
+    if web_available():
+        print("Realtek web server is already running; no serial command sent.")
+        return
+    if serial_holders():
+        raise RuntimeError("Realtek serial console is in use.")
+
+    fd = None
+    original = None
+    exclusive = False
+    try:
+        fd = os.open(PORT, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        fcntl.ioctl(fd, termios.TIOCEXCL)
+        exclusive = True
+        if serial_holders() - {os.getpid()}:
+            raise RuntimeError("Realtek serial console is in use.")
+        if web_available():
+            print("Realtek web server is already running; no serial command sent.")
+            return
+        original = termios.tcgetattr(fd)
+        tty.setraw(fd)
+        settings = termios.tcgetattr(fd)
+        settings[2] |= termios.CLOCAL | termios.CREAD
+        settings[2] &= ~termios.CRTSCTS
+        settings[4] = settings[5] = termios.B38400
+        termios.tcsetattr(fd, termios.TCSANOW, settings)
+        termios.tcflush(fd, termios.TCIFLUSH)
+        print("Sending Ctrl+C to the Realtek console.")
+        send(fd, b"\x03")
+        if not wait_for_prompt(fd, INTERRUPT_TIMEOUT):
+            send(fd, b"\r")
+            if not wait_for_prompt(fd, PROMPT_TIMEOUT):
+                raise RuntimeError("Realtek shell prompt did not appear; web server was not started.")
+        if web_process_running(fd):
+            raise RuntimeError("A Realtek webs process already exists; no web command sent.")
+        if web_available():
+            print("Realtek web server is already running; no web command sent.")
+            return
+        print("Shell prompt received; starting the web server once.")
+        send(fd, b"webs&\r")
+        termios.tcdrain(fd)
+
+        deadline = time.monotonic() + START_TIMEOUT
+        while time.monotonic() < deadline:
+            if web_available():
+                print("Realtek web server is responding.")
+                return
+            time.sleep(0.5)
+        raise RuntimeError("Web server did not respond; check it manually before retrying.")
+    finally:
+        if fd is not None:
+            try:
+                if original is not None:
+                    termios.tcsetattr(fd, termios.TCSANOW, original)
+                if exclusive:
+                    fcntl.ioctl(fd, termios.TIOCNXCL)
+            finally:
+                os.close(fd)
+
+
+if __name__ == "__main__":
+    try:
+        start()
+    except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
+        print("Realtek startup failed: " + str(error), file=sys.stderr)
+        sys.exit(1)

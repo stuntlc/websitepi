@@ -1,5 +1,6 @@
 """Client-certificate and trusted-MAC gate for protected controls."""
 import json
+import ipaddress
 import os
 import re
 from urllib.parse import urlsplit
@@ -65,6 +66,16 @@ def current_mac(environ=None):
 
 def authorized(environ=None, observed_mac=UNSET):
     environ = os.environ if environ is None else environ
+    if environ.get("WEBSITEPI_SEC_HTTP") == "1":
+        try:
+            address = ipaddress.ip_address(environ.get("REMOTE_ADDR", ""))
+        except ValueError:
+            return False
+        if address not in ipaddress.ip_network("10.0.0.0/24"):
+            return False
+        if observed_mac is UNSET:
+            return current_mac(environ) is not None
+        return bool(observed_mac and observed_mac in trusted_devices())
     if environ.get("WEBSITEPI_SEC_TLS") != "1":
         return False
     fingerprint = environ.get("WEBSITEPI_SEC_CLIENT_SHA256", "")

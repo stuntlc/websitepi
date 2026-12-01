@@ -1,0 +1,9 @@
+[Unit]
+Description=WebsitePi LAN HTTP listener
+
+[Socket]
+ListenStream=10.0.0.11:80
+FreeBind=yes
+
+[Install]
+WantedBy=sockets.target

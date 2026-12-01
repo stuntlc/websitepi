@@ -38,7 +38,7 @@ button { white-space: nowrap; }
 <main>
 <header><div><h1>WEBSHELL</h1><p class="subtitle">MODEM // PI // ANDROID ADB</p></div><a href="index.html">[ CONTROL ]</a></header>
 <div class="statusbar"><span>PRIVATE NETWORK TOOL</span><span id="status">READY</span></div>
-<section class="panel login" id="login-panel"><h2 class="panel-title"><span>ADMIN ACCESS</span><span>LOCKED</span></h2><p>A trusted client certificate and device are required. MAC addresses can be spoofed.</p><a href="network.html">[ OPEN SEC ]</a><p class="error" id="login-error"></p></section>
+<section class="panel login" id="login-panel"><h2 class="panel-title"><span>ADMIN ACCESS</span><span>LOCKED</span></h2><p>A trusted device is required. MAC addresses can be spoofed and HTTP is unencrypted.</p><a href="network.html">[ OPEN SEC ]</a><p class="error" id="login-error"></p></section>
 <div class="shells" id="shells" hidden>
 <section class="panel"><h2 class="panel-title"><span>MODEM TELNET</span><span class="endpoint">10.0.0.1:8888</span></h2><pre class="output" id="modem-output">Ready.</pre><form data-target="modem"><input name="command" autocomplete="off" placeholder="command" required><button type="submit">RUN</button></form></section>
 <section class="panel"><h2 class="panel-title"><span>PI SHELL</span><span class="endpoint">limited website account</span></h2><pre class="output" id="pi-output">Ready. Privileged commands are not available.</pre><form data-target="pi"><input name="command" autocomplete="off" placeholder="command" required><button type="submit">RUN</button></form></section>
@@ -51,10 +51,6 @@ const loginPanel = document.getElementById("login-panel");
 const shells = document.getElementById("shells");
 const loginError = document.getElementById("login-error");
 async function checkAccess() {
-  if (location.protocol !== "https:") {
-    loginError.textContent = "HTTPS and this device's trusted client certificate are required.";
-    return;
-  }
   try {
     const response = await fetch("/cgi-bin/security-access.cgi", { cache: "no-store" });
     const result = await response.json();

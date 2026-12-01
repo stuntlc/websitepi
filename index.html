@@ -804,7 +804,7 @@ document.getElementById("stopVideoButton").addEventListener("click", () => {
 async function loadLatestPhoto() {
   const preview = document.getElementById("preview");
   const fallback = "/1.jpeg";
-  const mediaPath = location.protocol === "https:" ? "/media/" : "/piscripts/";
+  const mediaPath = "/media/";
   let source = fallback;
 
   try {
@@ -844,10 +844,6 @@ function setPiPhotoRotation(preview, source) {
    START LIVE STREAM
 ------------------------- */
 function startLive() {
-  if (location.protocol !== "https:") {
-    document.getElementById("output").innerText = "Open HTTPS using this device's trusted client certificate.";
-    return;
-  }
   fetch("/cgi-bin/live.cgi")
     .then(async r => {
       const text = await r.text();

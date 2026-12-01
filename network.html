@@ -42,16 +42,6 @@ button:hover, a:hover { border-color: var(--green); color: white; }
 .layout { display: grid; gap: 18px; }
 .panel { background: var(--panel); border: 1px solid var(--line); padding: 16px; box-shadow: 0 0 22px rgba(0,0,0,.45); }
 .panel-title { display: flex; justify-content: space-between; align-items: center; margin: 0 0 14px; color: var(--green); font-size: 14px; letter-spacing: 1px; }
-#topology { display: grid; grid-template-columns: repeat(9, minmax(58px, 1fr)); align-items: center; gap: 8px; min-height: 230px; padding: 20px 8px; border: 1px solid var(--line); background: rgba(1, 12, 7, .55); }
-.node { min-width: 0; padding: 12px 8px; border: 1px solid var(--green); background: rgba(15, 52, 30, .75); text-align: center; }
-.node-icon { display: block; font-size: 25px; line-height: 1; margin-bottom: 8px; }
-.raspberry-logo { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 28px; margin-bottom: 8px; border: 2px solid #e85d75; border-radius: 50% 50% 45% 45%; color: #ffd6dc; font-size: 14px; font-weight: bold; letter-spacing: 0; }
-.node-name { display: block; color: white; font-weight: bold; font-size: 14px; }
-.node-detail { display: block; color: var(--muted); font-size: 14px; line-height: 1.35; margin-top: 6px; overflow-wrap: anywhere; }
-.connector { height: 1px; background: var(--green); position: relative; }
-.connector::after { content: ">"; position: absolute; right: -2px; top: -9px; color: var(--green); }
-.ethernet-host { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; border: 1px dashed var(--line); color: var(--muted); font-size: 14px; }
-.ethernet-host strong { color: white; }
 .section-label { margin: 18px 0 9px; color: var(--green); font-size: 14px; letter-spacing: 1px; }
 .leases { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
 .lease { padding: 9px 10px; border-left: 3px solid var(--green); background: rgba(15, 52, 30, .5); }
@@ -62,6 +52,9 @@ button:hover, a:hover { border-color: var(--green); color: white; }
 .device { border-left: 3px solid var(--green); padding: 9px 10px; background: rgba(15, 52, 30, .5); }
 .device strong { display: block; color: white; font-size: 15px; }
 .device span { display: block; color: var(--muted); font-size: 14px; margin-top: 4px; overflow-wrap: anywhere; }
+.wifi-summary { padding: 8px 10px; background: rgba(15, 52, 30, .5); border-left: 3px solid var(--green); }
+.wifi-summary > summary { cursor: pointer; overflow-wrap: anywhere; }
+.wifi-summary p { margin: 6px 0; overflow-wrap: anywhere; }
 .notice { color: var(--amber); }
 .network-check { width: 100%; height: 360px; border: 1px solid var(--line); margin-top: 10px; background: #000; }
 progress { width: 100%; accent-color: var(--green); }
@@ -87,9 +80,6 @@ details.panel > summary { color: var(--green); cursor: pointer; font-weight: bol
   main { padding: 18px 12px 30px; }
   header, .statusbar { align-items: flex-start; flex-direction: column; }
   .layout { grid-template-columns: 1fr; }
-  #topology { grid-template-columns: 1fr; min-height: 0; }
-  .connector { width: 1px; height: 18px; margin: 0 auto; }
-  .connector::after { content: "v"; right: -4px; top: 5px; }
 }
 </style>
 <link rel="stylesheet" href="responsive.css">
@@ -110,34 +100,39 @@ details.panel > summary { color: var(--green); cursor: pointer; font-weight: bol
       <button id="sim-check" type="button">[ CHECK SIM DATA ]</button>
       <div id="sim-status" class="device" aria-live="polite">Not checked yet.</div>
       <p class="notice">Checks Orange prepaid on demand. The phone's current app may be interrupted. Verify the carrier's wording before treating this as remaining data.</p>
+    </section>
+    <details class="panel" open>
+      <summary>DEVICE APPROVAL AND CONNECTION MAP</summary>
       <h2 class="panel-title"><span>SEC ACCESS</span><span>TRUSTED DEVICE</span></h2>
       <div id="sec-access-status" class="device" aria-live="polite">Checking access...</div>
-      <p class="notice">Access requires HTTPS, a device client certificate and a trusted MAC. MACs can be spoofed; physical port identity is not verified.</p>
-      <p><a id="sec-https-link" hidden>[ OPEN SEC OVER HTTPS ]</a></p>
-      <h2 class="panel-title"><span>CERTIFICATE WATCHER</span><span>30 DAYS</span></h2>
-      <button id="audit-refresh" type="button">[ REFRESH CERTIFICATES ]</button>
-      <div id="audit-status" class="device" aria-live="polite">A trusted client certificate is required.</div>
-      <div id="audit-clients" class="device-list"></div>
-      <h3 class="section-label">RECENT HTTPS ACCESS // LAST 100</h3>
-      <div id="audit-events" class="device-list"></div>
-      <p class="notice">Browser deployments are manually recorded, not automatically detected. A shared certificate cannot prove which browser used it or detect copies. Browser descriptions are client-reported. MAC addresses can be spoofed; missing MACs cannot identify a device. TLS failures may not reveal a certificate. Access records are pruned hourly after 30 days and are not tamper-proof.</p>
+      <p class="notice" id="transport-note">Trusted MAC addresses can be spoofed.</p>
       <h2 class="panel-title"><span>CONNECTION DIAGRAM</span><span id="map-count">0 HOSTS</span></h2>
       <p>Hover, focus or tap a device to see its details. Port positions follow the last confirmed physical setup, not live port detection.</p>
       <div id="connection-map" class="map-shell" aria-label="Network connection diagram"></div>
       <div id="selected-device" class="device-detail" aria-live="polite">Select a device to see its OUI and traffic.</div>
       <p class="notice">The trusted list is an inventory only, not a firewall. Automatic limits and blocking are not active.</p>
+    </details>
+    <details class="panel" id="wifi-log-panel">
+      <summary>WIFI CONNECTION LOG</summary>
+      <p class="notice">Counts cover only the latest 100 router events, not lifetime totals. The router's clock may be incorrect; rejected attempts may not be recorded.</p>
+      <button id="wifi-log-refresh" type="button">[ REFRESH WIFI LOG ]</button>
+      <div id="wifi-log-status" class="device" aria-live="polite">Open this section to load the log.</div>
+      <div id="wifi-log-events" class="device-list"></div>
+    </details>
+    <details class="panel">
+      <summary>WIFI INSPECTION</summary>
       <h2 class="panel-title"><span>WIFI INSPECTION</span><span>ON DEMAND</span></h2>
       <div class="detail-actions">
         <button id="inspect-start" type="button" disabled>[ START INSPECTION ]</button>
         <button id="inspect-stop" type="button" disabled>[ STOP AND CLEAR ]</button>
       </div>
-      <div id="inspect-status" class="device" aria-live="polite">A trusted client certificate is required.</div>
+      <div id="inspect-status" class="device" aria-live="polite">A trusted device is required.</div>
       <p class="notice">Inspects associated Wi-Fi devices, including trusted ones, only while running. Records are held in memory and cleared on stop or service restart. Wi-Fi association data is sampled and may be stale. Switched traffic bypassing the Pi, IPv6 traffic, encrypted DNS, HTTPS URLs and cached lookups are not fully visible. Destination IPs and countries do not prove which website was visited.</p>
       <p><a href="https://db-ip.com">IP Geolocation by DB-IP</a> // offline country database; approximate.</p>
       <div id="inspect-events" class="device-list"></div>
-    </section>
+    </details>
     <details class="panel">
-      <summary>PHONE COUNTERS AND NETWORK DIAGNOSTICS</summary>
+      <summary>LEGACY NETWORK TOOLS</summary>
       <h2 class="panel-title"><span>PHONE INTERFACE TRAFFIC</span><span>COUNTERS</span></h2>
       <div id="traffic">Waiting for scan...</div>
       <p class="notice">Counters are totals since each phone interface was last reset, not SIM billing totals. Cellular and USB totals overlap; do not add them together.</p>
@@ -150,22 +145,17 @@ details.panel > summary { color: var(--green); cursor: pointer; font-weight: bol
       <div id="wifi-traffic">Waiting for scan...</div>
       <button id="network-check" type="button">[ RUN NETWORK CHECK ]</button>
       <iframe id="network-check-output" class="network-check" title="Network status check" hidden></iframe>
-      <h2 class="panel-title"><span>NETWORK MAP</span><span id="count">0 HOSTS</span></h2>
-      <div id="topology" aria-live="polite"></div>
-      <div id="ethernet-host" class="ethernet-host" hidden></div>
       <h3 class="section-label">DHCP LEASES // MODEM SWITCH // 10.0.0.0/24</h3>
       <div id="leases" class="leases"></div>
       <div id="lease-empty" hidden>No 10.0.0.x DHCP leases observed.</div>
       <h3 class="section-label">MODEM ARP // TELNET 10.0.0.1:8888</h3>
       <div id="modem-neighbors" class="modem-neighbors"></div>
       <div id="modem-empty" hidden>Modem Telnet data unavailable.</div>
-    </details>
-    <details class="panel">
-      <summary>LEGACY INVENTORY, ALERTS AND REPORTS</summary>
       <h2 class="panel-title"><span>OUI INVENTORY</span><span>LIVE</span></h2>
       <div id="devices" class="device-list"></div>
       <div id="empty" hidden>No ARP observations returned.</div>
       <h3 class="section-label">NEW DEVICE ALERTS // SMS</h3>
+      <p class="notice">Legacy alerts are sent per newly detected device and are not rate limited.</p>
       <form id="alert-form" class="device">
         <label><input id="sms-enabled" type="checkbox"> SMS on new device</label>
         <input id="sms-number" type="tel" placeholder="+32470123456" autocomplete="off" style="width:100%;box-sizing:border-box;margin:6px 0;background:#000;color:inherit;border:1px solid currentColor;padding:6px;font:inherit">
@@ -189,11 +179,9 @@ details.panel > summary { color: var(--green); cursor: pointer; font-weight: bol
   </div>
 </main>
 <script>
-const topology = document.getElementById("topology");
 const devicesElement = document.getElementById("devices");
 const statusElement = document.getElementById("status");
 const updatedElement = document.getElementById("updated");
-const countElement = document.getElementById("count");
 const leasesElement = document.getElementById("leases");
 const modemNeighborsElement = document.getElementById("modem-neighbors");
 const connectionMap = document.getElementById("connection-map");
@@ -207,11 +195,9 @@ let secAuthorized = false;
 let inspection = null;
 let inspectionBusy = false;
 let inspectionRequest = 0;
-if (location.protocol !== "https:") {
-  const secureLink = document.getElementById("sec-https-link");
-  secureLink.href = "https://" + location.hostname + "/network.html";
-  secureLink.hidden = false;
-}
+document.getElementById("transport-note").textContent = location.protocol === "https:"
+  ? "This connection is encrypted. Trusted MAC addresses can be spoofed."
+  : "HTTP is unencrypted. Trusted MAC addresses can be spoofed.";
 
 function shortVendor(vendor) {
   return vendor.length > 25 ? vendor.slice(0, 22) + "..." : vendor;
@@ -240,8 +226,8 @@ function drawConnectionMap(data) {
     { key: "phone", title: "PHONE", device: byIp(phoneIp) || { ip: phoneIp, mac: rndis.mac }, note: "USB tether / cellular" },
     { key: "modem", title: "MODEM", device: byIp("10.0.0.1"), note: "Expected at 10.0.0.1; verify MAC" },
     { key: "pi2", title: "PORT 1 // PI 2", device: byMac(eth.mac || "") || { ip: eth.ip, mac: eth.mac }, note: "Nearest RJ11 sockets" },
-    { key: "pi5", title: "PORT 2 // PI 5", device: byIp("10.0.0.50"), note: "Expected at 10.0.0.50; verify MAC" },
-    { key: "pc", title: "PORT 4 // WINDOWS PC", device: byIp("10.0.0.10"), note: "Expected at 10.0.0.10; verify MAC" },
+    { key: "pc", title: "PORT 3 // WINDOWS PC", device: byIp("10.0.0.77"), note: "Last confirmed at 10.0.0.77" },
+    { key: "pi5", title: "PORT 4 // PI 5", device: byIp("10.0.0.50"), note: "Last confirmed at 10.0.0.50; RF dongle" },
     { key: "switch", title: "REALTEK SWITCH", device: byIp("192.168.100.254"), note: "Management address; verify MAC" }
   ];
   const usedMacs = new Set(infrastructure.map(item => (item.device || {}).mac).filter(Boolean).map(mac => mac.toUpperCase()));
@@ -263,13 +249,13 @@ function drawConnectionMap(data) {
     mapDevices.set("other:" + mac, { key: "other:" + mac, title: device.label || device.hostname || device.ip || mac, device, note: "Connection not determined" });
   }
   const button = item => `<button type="button" class="map-device" data-map-key="${escapeHtml(item.key)}" aria-pressed="${item.key === selectedKey}"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.note)}</span></button>`;
-  const ports = ["pi2", "pi5", null, "pc"].map((key, index) => key
+  const ports = ["pi2", null, "pc", "pi5"].map((key, index) => key
     ? `<div class="map-port">${button(mapDevices.get(key))}</div>`
-    : `<div class="map-port device"><strong>PORT ${index + 1} // SPARE</strong><span>Previously empty; current status unknown</span></div>`).join("");
+    : `<div class="map-port device"><strong>PORT ${index + 1} // SPARE</strong><span>Last confirmed empty; current status unknown</span></div>`).join("");
   const clients = Array.from(mapDevices.values()).filter(item => item.key.startsWith("wifi:"));
   const others = Array.from(mapDevices.values()).filter(item => item.key.startsWith("other:"));
   connectionMap.innerHTML = `<div class="map-path"><span>INTERNET</span><span class="map-arrow">&lt;--&gt;</span>${button(mapDevices.get("phone"))}<span class="map-arrow">&lt;-- USB VIA PI 2 --&gt;</span></div>
-    <div class="map-router"><div class="map-router-title">+--- MODEM / REALTEK SWITCH ---+</div>
+    <div class="map-router"><div class="map-router-title">+--- DOCSIS MODEM / INTERNAL REALTEK SWITCH ---+</div>
     <div class="client-row">${button(mapDevices.get("modem"))}${button(mapDevices.get("switch"))}</div>
     <p class="map-caption">ETHERNET PORTS // LEFT TO RIGHT FROM RJ11</p><div class="port-row">${ports}</div>
     <p class="map-caption">WIFI CLIENTS // ${wifi.ok ? clients.length + " ASSOCIATED" : "ASSOCIATION DATA UNAVAILABLE"}</p>
@@ -313,7 +299,7 @@ function showDevice(key) {
     <div class="detail-line">Forwarded IPv4: ${escapeHtml(traffic)} (approximate, not carrier billing)</div>
     <div class="detail-line">Wi-Fi: ${escapeHtml(wifi)}</div>
     <div class="detail-line">Trust: ${escapeHtml(trust)} (not a firewall)</div>
-    <div class="detail-line">DNS / destination inspection: ${!secAuthorized ? "Trusted client certificate required" : inspection && inspection.active ? "Running; see results below" : "Not running"}</div>
+    <div class="detail-line">DNS / destination inspection: ${!secAuthorized ? "Trusted device required" : inspection && inspection.active ? "Running; see results below" : "Not running"}</div>
     ${activity.map(line => `<div class="detail-line">${escapeHtml(line)}</div>`).join("")}
     ${mac ? `<div class="detail-actions"><button type="button" class="name-btn" data-mac="${escapeHtml(mac)}" data-label="${escapeHtml(device.label || "")}">[ NAME DEVICE ]</button>
     <button type="button" class="trust-btn" data-mac="${escapeHtml(mac)}" ${trustedDevices === null || trustError || protectedDevices.has(mac) ? "disabled" : ""}>[ ${protectedDevices.has(mac) ? "PROTECTED" : trustedDevices && trustedDevices.has(mac) ? "REMOVE TRUST" : "MARK TRUSTED"} ]</button></div>` : ""}`;
@@ -322,7 +308,7 @@ function showDevice(key) {
 async function loadTrust() {
   if (!secAuthorized) {
     trustedDevices = null;
-    trustError = "Trusted client certificate and device required";
+    trustError = "Trusted device required";
     if (selectedKey) showDevice(selectedKey);
     return;
   }
@@ -347,47 +333,72 @@ async function loadAccess() {
     const result = await response.json();
     if (!response.ok || !result.ok) throw new Error(result.error || "Access check failed");
     secAuthorized = result.authorized === true;
-    status.textContent = secAuthorized ? "AUTHORIZED FOR THIS TRUSTED BROWSER" : "NOT AUTHORIZED";
+    status.textContent = secAuthorized ? "AUTHORIZED FOR THIS TRUSTED DEVICE" : "NOT AUTHORIZED";
   } catch (error) {
     secAuthorized = false;
     status.textContent = "ACCESS UNAVAILABLE: " + error.message;
   }
   await loadTrust();
-  await loadAudit();
   await refreshInspection();
+  if (document.getElementById("wifi-log-panel").open) await loadWifiLog();
   if (secAuthorized) await scan();
 }
 
-async function loadAudit() {
-  const status = document.getElementById("audit-status");
-  const clients = document.getElementById("audit-clients");
-  const events = document.getElementById("audit-events");
+function summarizeWifiLog(events) {
+  const devices = new Map();
+  for (const event of events) {
+    if (typeof event.mac !== "string" || !/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(event.mac) ||
+        typeof event.message !== "string" || typeof event.time !== "string" || typeof event.radio !== "string") {
+      throw new Error("Invalid router log event");
+    }
+    const mac = event.mac.toUpperCase();
+    if (!devices.has(mac)) devices.set(mac, { mac, connected: 0, disconnected: 0, other: 0, events: [] });
+    const device = devices.get(mac);
+    if (/\b(?:deauthenticated|disassociated|disconnected)\b/i.test(event.message)) device.disconnected++;
+    else if (/\bis associated to\b.*\bauthentication successful\b/i.test(event.message)) device.connected++;
+    else device.other++;
+    device.events.push(event);
+  }
+  return Array.from(devices.values());
+}
+
+async function loadWifiLog() {
+  const status = document.getElementById("wifi-log-status");
+  const events = document.getElementById("wifi-log-events");
   if (!secAuthorized) {
-    status.textContent = "A trusted client certificate is required.";
-    clients.textContent = "";
+    status.textContent = "A trusted device is required.";
     events.textContent = "";
     return;
   }
+  status.textContent = "LOADING ROUTER LOG...";
   try {
-    const response = await fetch("/cgi-bin/security-audit.cgi", { cache: "no-store" });
+    const response = await fetch("/cgi-bin/realtek-log.cgi", { cache: "no-store" });
     const result = await response.json();
-    if (!response.ok || !result.ok || !Array.isArray(result.clients) || !Array.isArray(result.events)) throw new Error(result.error || "Invalid certificate watcher response");
-    const count = result.clients.reduce((total, client) => total + client.browsers.length, 0);
-    status.textContent = `${result.clients.length} ENROLLED CERTIFICATE(S) // ${count} RECORDED BROWSER DEPLOYMENT(S)`;
-    clients.innerHTML = result.clients.map(client =>
-      `<article class="device"><strong>MAC ${escapeHtml(client.mac)}</strong><span>SHA-256 ${escapeHtml(client.fingerprint)}</span><span>BROWSERS: ${escapeHtml(client.browsers.join(", ") || "not recorded")}</span></article>`
-    ).join("") || "NO ENROLLED CERTIFICATES";
-    events.innerHTML = result.events.map(event =>
-      `<article class="device"><strong>${escapeHtml(event.outcome.toUpperCase())} // ${escapeHtml(new Date(event.time * 1000).toLocaleString())}</strong><span>IP ${escapeHtml(event.ip)} // MAC ${escapeHtml(event.mac || "unknown")}</span><span>SHA-256 ${escapeHtml(event.fingerprint || "unavailable")}</span><span>REPORTED BROWSER: ${escapeHtml(event.browser || "unavailable")}</span></article>`
-    ).join("") || "NO ACCESS RECORDS";
+    if (!response.ok || !result.ok || !Array.isArray(result.events)) {
+      throw new Error(result.error || "Invalid router log response");
+    }
+    const summaries = summarizeWifiLog(result.events);
+    status.textContent = `${summaries.length} DEVICE(S) // ${result.events.length} RECENT EVENT(S)`;
+    events.innerHTML = summaries.map(summary => {
+      const device = ((window.networkData || {}).devices || []).find(item => item.mac.toUpperCase() === summary.mac);
+      const label = device ? (device.label || device.hostname || device.ip || summary.mac) : summary.mac;
+      const name = label === summary.mac ? summary.mac : label + " // " + summary.mac;
+      const other = summary.other ? ` // ${summary.other} OTHER` : "";
+      const detail = summary.events.map(event =>
+        `<p>${escapeHtml(event.time)} // ${escapeHtml(event.radio)} // ${escapeHtml(event.message)}</p>`
+      ).join("");
+      return `<details class="wifi-summary"><summary><strong>${escapeHtml(name)}</strong> // CONNECTED ${summary.connected} // DISCONNECTED ${summary.disconnected}${other}</summary>${detail}</details>`;
+    }).join("") || "NO WIFI CONNECTION EVENTS IN THE ROUTER LOG";
   } catch (error) {
-    status.textContent = "CERTIFICATE WATCHER ERROR: " + error.message;
-    clients.textContent = "";
+    status.textContent = "WIFI LOG UNAVAILABLE: " + error.message;
     events.textContent = "";
   }
 }
 
-document.getElementById("audit-refresh").addEventListener("click", loadAudit);
+document.getElementById("wifi-log-panel").addEventListener("toggle", event => {
+  if (event.currentTarget.open) loadWifiLog();
+});
+document.getElementById("wifi-log-refresh").addEventListener("click", loadWifiLog);
 
 function renderInspection() {
   const status = document.getElementById("inspect-status");
@@ -395,7 +406,7 @@ function renderInspection() {
   document.getElementById("inspect-start").disabled = !secAuthorized || inspectionBusy || (inspection && inspection.active);
   document.getElementById("inspect-stop").disabled = !secAuthorized || inspectionBusy;
   if (!secAuthorized) {
-    status.textContent = "A trusted client certificate is required.";
+    status.textContent = "A trusted device is required.";
     events.textContent = "";
   } else if (!inspection) {
     status.textContent = "Inspection status unavailable.";
@@ -465,37 +476,6 @@ connectionMap.addEventListener("pointerover", event => {
   if (button && !button.contains(event.relatedTarget)) showDevice(button.dataset.mapKey);
 });
 
-function drawMap(devices) {
-  const usb0 = window.networkData.usb0 || {};
-  const eth0 = window.networkData.eth0 || {};
-  const phone = window.networkData.phone || {};
-  const modem = window.networkData.modem || {};
-  const route = window.networkData.default_route || {};
-  const modemEth = (modem.interfaces || {}).eth0 || {};
-  const phoneInterfaces = phone.interfaces || {};
-  const rndis = phoneInterfaces.rndis0 || {};
-  const phoneIp = rndis.ip || usb0.peer || "phone IP unknown";
-  const phoneMac = rndis.mac || "phone MAC unknown";
-  const node = (icon, name, detail, iconClass = "node-icon") => `<div class="node"><span class="${iconClass}">${icon}</span><span class="node-name">${name}</span><span class="node-detail">${escapeHtml(detail).replace(/\n/g, "<br>")}</span></div>`;
-  topology.innerHTML = node("NET", "MODEM", `DHCP SERVER // IP ${modemEth.ip || "10.0.0.1"}\n${modemEth.mac || "MAC unknown"}`) +
-    `<div class="connector"></div>` +
-    node("RPi", "PI / eth0", `${eth0.ip || "IP unknown"}\n${eth0.mac || "MAC unknown"}`, "raspberry-logo") +
-    `<div class="connector"></div>` +
-    node("RPi", "PI / usb0", `${usb0.ip || "IP unknown"}\n${usb0.mac || "MAC unknown"}`, "raspberry-logo") +
-    `<div class="connector"></div>` +
-    node("📱", "PHONE / rndis0", `${phoneIp}\n${phoneMac}`) +
-    `<div class="connector"></div>` +
-    node("◎", "INTERNET", "0.0.0.0/0");
-  const pi5 = devices.find(device => device.ip === "10.0.0.50");
-  const ethernetHost = document.getElementById("ethernet-host");
-  if (pi5) {
-    ethernetHost.innerHTML = `<span class="raspberry-logo">RPi</span><span>↳ <strong>PI 5 / STATIC ETHERNET</strong> ${escapeHtml(pi5.ip)} // ${escapeHtml(pi5.mac)} // ${escapeHtml(pi5.vendor)}<br>CONNECTED TO MODEM LAN</span>`;
-    ethernetHost.hidden = false;
-  } else {
-    ethernetHost.hidden = true;
-  }
-}
-
 function renderLeases(devices, gateway) {
   const leases = devices.filter(device => device.ip.startsWith("10.0.0."));
   leasesElement.innerHTML = leases.map(device =>
@@ -507,7 +487,6 @@ function renderLeases(devices, gateway) {
 function renderModem(data) {
   const modem = data.modem || {};
   const neighbors = modem.neighbors || [];
-  const modemEth = (modem.interfaces || {}).eth0 || {};
   modemNeighborsElement.innerHTML = neighbors.map(neighbor => {
     const known = (data.devices || []).find(device => device.ip === neighbor.ip || device.mac === neighbor.mac);
     const vendor = known ? known.vendor : (neighbor.vendor || "Unknown vendor");
@@ -516,7 +495,6 @@ function renderModem(data) {
   }).join("");
   document.getElementById("modem-empty").textContent = neighbors.length > 0 ? "" : `Modem Telnet ${modem.status || "unavailable"}.`;
   document.getElementById("modem-empty").hidden = neighbors.length > 0;
-  return modemEth;
 }
 
 function render(data) {
@@ -561,14 +539,12 @@ function render(data) {
       return `<article class="device"><strong>${escapeHtml(label)} // ${escapeHtml(station.mac)}</strong><span>${escapeHtml(station.radio)} // AP TX ${formatBytes(station.tx_bytes)} // AP RX ${formatBytes(station.rx_bytes)}</span><progress max="${maximum}" value="${station.tx_bytes + station.rx_bytes}" aria-label="Relative Wi-Fi traffic"></progress></article>`;
     }).join("");
   }
-  countElement.textContent = `${devices.length} HOST${devices.length === 1 ? "" : "S"}`;
   const database = data.oui_database && data.oui_database !== "none" ? "OUI DB: READY" : "OUI DB: NOT FOUND";
   statusElement.textContent = `SOURCE: ${(data.source || "ARP").toUpperCase()} // ${devices.length} RESPONSES // ${database}`;
   updatedElement.textContent = new Date(data.scanned_at).toLocaleTimeString();
   drawConnectionMap(data);
-  drawMap(devices);
   renderLeases(devices, (data.eth0 || {}).gateway || "10.0.0.1");
-  const modemEth = renderModem(data);
+  renderModem(data);
   devicesElement.innerHTML = devices.map(device =>
     `<article class="device"><strong>${escapeHtml(device.label || device.ip)}${device.label ? " // " + escapeHtml(device.ip) : ""}${device.role ? " // " + escapeHtml(device.role) : ""}${device.new ? " // NEW" : ""}${device.unnamed ? " // UNNAMED" : ""}</strong><span>${escapeHtml(device.vendor)} // ${escapeHtml(device.device_type || "Unknown device")}</span><span>OUI ${escapeHtml(device.oui || "------")} // ${escapeHtml(device.mac)}${device.randomized_mac ? " // RANDOMIZED MAC" : ""}</span><span><button type="button" class="name-btn" data-mac="${escapeHtml(device.mac)}" data-label="${escapeHtml(device.label || "")}">[ NAME ]</button></span>${device.hostname ? `<span>HOST ${escapeHtml(device.hostname)}${device.hostname_source ? " (" + escapeHtml(device.hostname_source) + ")" : ""}${device.workgroup ? " // WORKGROUP " + escapeHtml(device.workgroup) : ""}</span>` : ""}<span>FIRST SEEN ${device.first_seen ? escapeHtml(new Date(device.first_seen).toLocaleString()) : "--"}</span></article>`
   ).join("");
@@ -610,7 +586,7 @@ document.getElementById("alert-form").addEventListener("submit", async event => 
 
 async function scan() {
   if (!secAuthorized) {
-    statusElement.textContent = "HTTPS AND A TRUSTED CLIENT CERTIFICATE ARE REQUIRED";
+    statusElement.textContent = "A TRUSTED DEVICE IS REQUIRED";
     return;
   }
   statusElement.textContent = "SCANNING...";
@@ -621,7 +597,6 @@ async function scan() {
     render(await response.json());
   } catch (error) {
     statusElement.textContent = "SCAN FAILED: " + error.message;
-    topology.textContent = "[ unable to read /cgi-bin/oui.cgi ]";
   }
 }
 
@@ -758,6 +733,9 @@ document.getElementById("network-check").addEventListener("click", () => {
 scan();
 loadAccess();
 setInterval(scan, 60000);
+setInterval(() => {
+  if (secAuthorized && document.getElementById("wifi-log-panel").open) loadWifiLog();
+}, 60000);
 setInterval(() => { if (secAuthorized && inspection && inspection.active && !inspectionBusy) refreshInspection(); }, 5000);
 </script>
 </body>

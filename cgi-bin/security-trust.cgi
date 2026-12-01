@@ -87,7 +87,9 @@ def main():
         return
     try:
         if not authorized():
-            respond({"ok": False, "error": "Trusted client certificate and device required."}, "403 Forbidden")
+            error = ("Trusted LAN device required." if os.environ.get("WEBSITEPI_SEC_HTTP") == "1"
+                     else "Trusted client certificate and device required.")
+            respond({"ok": False, "error": error}, "403 Forbidden")
             return
         protected = read_trust(PROTECTED_PATH, required=True)
         if method == "POST":

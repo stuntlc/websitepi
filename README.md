@@ -61,7 +61,7 @@ Install the browser-control dependency on the Pi as the web service user:
 python3 -m pip install --user -r requirements.txt
 ```
 
-For the isolated HTTPS account, create its private user-package directory
+For the isolated website account, create its private user-package directory
 first if its home directory is root-owned:
 
 ```
@@ -77,8 +77,7 @@ to avoid changing orientation during an SMS or FM operation.
 
 Phone audio integration is currently working and many more plugins 
 
-With the HTTPS security service provisioned and this device's client certificate installed,
-select **START MIC** on the UDP Mic page to rescan the USB phone link, stop any
+From a trusted LAN device, select **START MIC** on the UDP Mic page to rescan the USB phone link, stop any
 old phone stream, clean up the old receiver, start the new receiver, and send
 the phone app a start command over ADB. If the link cannot be detected, startup
 stops with an error. Allow the
@@ -87,8 +86,8 @@ manually using the host and port shown on the page. Press play on the audio
 player if the browser blocks automatic playback. **STOP** stops the receiver
 and sends the phone app a stop command. The receiver reports port conflicts
 instead of killing unrelated processes. **TEST TONE** checks browser audio
-without using the microphone. Browser audio is delivered through HTTPS; the
-phone-to-Pi UDP microphone link is still unencrypted.
+without using the microphone. Browser audio and the phone-to-Pi UDP microphone
+link are unencrypted.
 
 The dashboard's **Signals** page uses the phone flashlight to transmit a typed
 Morse message or a strobe at up to two flashes per second. Morse finishes
@@ -101,113 +100,77 @@ enable `piscripts/websitepi-phone-light.service` for this feature.
 
 The Bluetooth Mic uses the Pi 5's connected headset and PipeWire. The staged
 script reports a missing Bluetooth microphone rather than restarting Bluetooth
-or PipeWire; the isolated HTTPS account also needs separately restricted SSH
+or PipeWire; the isolated website account also needs separately restricted SSH
 access to the Pi 5 before this feature can work.
 
 ## Air quality map
 
 The AIR page shows EU stations by default; GLOBAL shows stations from WAQI, and HEAT toggles the Google Air Quality overlay. To keep the map responsive, at most 500 stations within the current view are displayed, spread across the view. Touchscreen phones use a 100-station limit and a road map by default to reduce rendering load; the map type can still be changed. When more stations are available, zoom in to see more detail. The status shows the displayed and total valid stations in view.
 
-For the isolated HTTPS service, install the existing Maps browser key as
+For the isolated website service, install the existing Maps browser key as
 `/etc/websitepi-sec/google-maps-key`, owned by root and readable by the
 `websitepi` group. The browser receives this key, so restrict its allowed
-HTTP referrers and APIs in Google Cloud, including the HTTPS website hostname.
+HTTP referrers and APIs in Google Cloud, including the HTTP website hostname.
 The legacy service continues to use `/home/q/.websitepi/google_maps_key`.
 
 ## Security and network status
 
-The SEC button opens a connection diagram with selectable devices; port labels
-reflect the last manually confirmed layout, not live port detection. Hover,
-focus or tap a device to see its OUI and approximate traffic. The HTTPS access
-gate requires a trusted MAC and a provisioned client certificate; its protected
-MAC and certificate inventories must be provisioned outside the web root.
-The HTTPS service and certificate trust require separate setup; merely copying
-the files does not enable them. MAC addresses can change or be spoofed, and
-the trusted list is not a firewall. Other services and hardware-switched
-connections need their own access controls. The previous network diagnostics and reports remain available in
-expandable sections.
+The Wi-Fi connection log on SEC reads the local Realtek system log and groups
+up to 100 recent events by MAC, with connection and disconnection counts and
+expandable event details. These counts are not lifetime totals: the router log
+can be cleared or overwritten, and its timestamps may be inaccurate. A MAC
+address does not identify a person, and rejected attempts may not appear.
+The Pi needs access to the Realtek management address at `192.168.100.254`.
+To start its web interface, run `sudo /home/q/websd/piscripts/realtek` on the
+Pi. If the interface is already responding, the command does nothing.
+Otherwise it checks for serial users, sends Ctrl+C (which can interrupt a
+foreground Realtek command), waits for the shell prompt, checks for an existing
+`webs` process and sends `webs&` once. If startup cannot be confirmed, check
+manually before retrying.
+Network diagnostics, inventory and reports remain under **Legacy Network
+Tools**. The legacy per-device SMS alerts are not rate limited.
 
-The proposed HTTPS service runs as a dedicated `websitepi` account, not `q`.
-Provision that account and the required device, log, certificate and policy
-permissions before enabling the service. The account needs `dialout`, `i2c`,
-`gpio` and `video` access for the corresponding hardware functions; those groups grant
-direct access to the devices. Pi commands in WebShell run locally as the
-website account and do not have `q`'s administrative privileges. Modem and
-phone commands retain their existing remote access; limiting the Pi account
-does not restrict those devices. The live HTTP service must be disabled or
-independently secured before this isolation protects anything: the dedicated
-account can otherwise reach its privileged CGI endpoints. Bluetooth access
-needs separate provisioning.
+The SEC button opens a connection diagram with selectable devices; the manually
+confirmed port order is Pi 2, empty, Windows PC, Pi 5. Port labels do not
+reflect live port detection. Hover, focus or tap a device to see its OUI and
+approximate traffic. The previous network diagnostics and reports remain
+available in expandable sections.
 
-The HTTPS socket listens on port 443, so the configured HTTPS name needs no
-port number. The optional port 80 listener serves only a redirect to the
-fixed name in the root-managed `WEBSITEPI_HTTPS_HOST` setting; it does not
-serve site content or redirect request bodies. The first HTTP request is not
-encrypted and can be intercepted; use the HTTPS URL directly when possible.
-On the current Pi, use `https://stuntlc.duckdns.org/` with an enrolled client
-certificate; the old port 8080 service is disabled. The client-CA signing key
-is kept separately on the PC, not on the Pi. Keep an encrypted, secure backup
-of it and the client credentials: losing the signing key prevents issuing
-additional client certificates from that CA.
+The website listens on `http://10.0.0.11/` and accepts trusted devices on
+`10.0.0.0/24`. On devices with a hosts-file entry mapping `skunkworkx.be` to
+`10.0.0.11`, `http://skunkworkx.be/` also works without external DNS.
+The inventory and protected MAC list are required. MAC addresses can change
+or be spoofed; the trusted list is not a firewall. HTTP, including WebShell
+commands, SMS, audio and video, is unencrypted and can be observed or altered
+by someone on the network. Other services and hardware-switched connections
+need their own access controls. Browser features requiring a secure context,
+such as notifications, may not work over HTTP.
 
-The SEC certificate watcher displays enrolled certificate fingerprints and
-their permitted MACs, manually recorded browser deployments, and the latest
-100 HTTPS access records. Browser names in access records are supplied by the
-client and can be faked. A shared certificate cannot identify which browser
-used it or reveal unrecorded copies; MAC addresses can also be spoofed. Failed
-TLS handshakes may not expose a certificate or MAC. The website service owns
-the access database, so its records are not tamper-proof. Records are removed
-after 30 days when accessed and by an hourly timer (up to one hour later);
-this is not secure erasure of SQLite storage. If logging fails, authenticated
-requests receive an error rather than proceeding without an audit record.
+Install `piscripts/security-http.service` and `piscripts/security-http.socket`
+under `/etc/systemd/system`, reload systemd, disable the old port-80 redirect
+and enable the HTTP socket. The service runs as the dedicated `websitepi`
+account, not `q`; copying the files alone does not provision the account,
+inventory or hardware permissions. The account needs `dialout`, `i2c`,
+`gpio` and `video` for corresponding hardware functions. Pi WebShell commands
+run as that account, but modem and phone commands retain their existing remote
+access. Bluetooth access needs separate provisioning. Access attempts are
+logged locally and logging failures block requests. The access database is
+owned by the website account, is not tamper-proof, and is pruned after 30 days.
 
-Create `/etc/websitepi-sec/client-deployments.json` as root-owned, readable by
-the `websitepi` group, containing a JSON object mapping enrolled lowercase
-SHA-256 certificate fingerprints to arrays of manually recorded browser names.
-For example, `{"<fingerprint>": ["Pi 5 Chromium", "Pi 5 Firefox"]}`.
-Omitted certificates display "not recorded"; update this file whenever a
-browser is enrolled or removed. It does not grant access: the existing
-client-certificate and trusted-MAC inventories remain authoritative. Install
-`piscripts/security-audit-prune.service` and
-`piscripts/security-audit-prune.timer` under `/etc/systemd/system`, then run
-`sudo systemctl daemon-reload` and
-`sudo systemctl enable --now security-audit-prune.timer`. Install
-`cgi-bin/security_audit.py` and the executable `cgi-bin/security-audit.cgi`
-alongside the updated HTTPS service and SEC page.
-
-The HTTPS unit uses `/var/lib/websitepi/logs` for its mutable website data.
+The HTTP unit uses `/var/lib/websitepi/logs` for its mutable website data.
 Create it with access limited to the website account and migrate the needed
 inventory, labels and OUI data before switching services. Do not grant the
 website account write access to the existing `q` log directory: `q` services
 also write there. The legacy HTTP service keeps using the old directory.
 Create `/var/lib/websitepi/media` with access limited to `websitepi` for
-camera photos and their latest-photo marker. HTTPS serves only JPEG photos
+camera photos and their latest-photo marker. The service serves only JPEG photos
 and that marker from this directory after the same access checks; the legacy
 HTTP service continues to use `piscripts`.
 
-The public Let's Encrypt server certificate needs manual DNS renewal. After
-renewing it for the hostname in `/etc/websitepi-sec/redirect.env`, run
-`sudo /usr/local/sbin/websitepi-refresh-tls` to validate and install the new
-certificate and key and restart the HTTPS service if it is running. Install
-`piscripts/websitepi-refresh-tls.sh` at that path as a root-owned executable.
-The separate client-CA signing key is not needed for server-certificate
-renewal and must not be readable by the website account.
-The current certificate uses manual DNS verification, with no email reminders.
-Check its expiry with:
-
-```
-sudo openssl x509 -in /etc/websitepi-sec/tls/server.crt -noout -enddate
-```
-
-Renew it with `sudo certbot certonly --manual --preferred-challenges dns
---cert-name stuntlc.duckdns.org -d stuntlc.duckdns.org`, complete the DNS
-challenge, then run the refresh command above. Preserve the DuckDNS A record
-when updating its TXT record.
-
-The current Pi has a root-only pre-cutover backup at
-`/var/backups/websitepi-before-https-20261121`. Restoring legacy HTTP would
-reintroduce its privileged unauthenticated endpoints; do not start it as a
-normal fallback. Keep the CA signing key off the Pi if legacy HTTP is restored.
+The previous HTTPS source is available at GitHub tag
+`restore-pre-http-20261201`; restoring it also requires its separate service
+configuration and credentials. Do not start the older unauthenticated HTTP
+service as a fallback.
 Pi 2 FTP remains enabled for the modem's `/home/q/busybox.root`; its local
 account logins are not encrypted. Pi 2 Telnet and Samba are disabled, while
 the modem's separate storage services are unchanged.
