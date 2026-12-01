@@ -1,0 +1,14 @@
+[Unit]
+Description=Check Orange SIM balance when the phone is idle
+After=network.target
+
+[Service]
+Type=oneshot
+User=websitepi
+Group=websitepi
+WorkingDirectory=/home/q/websd
+Environment=HOME=/var/lib/websitepi
+Environment=WEBSITEPI_LOG_DIR=/var/lib/websitepi/logs
+NoNewPrivileges=yes
+ExecStart=/home/q/websd/cgi-bin/phone-ussd.cgi --scheduled
+TimeoutStartSec=240

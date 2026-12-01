@@ -39,7 +39,7 @@ enabled_now = False
 if fetch("wlstatbl.asp") is None:
     # Modem web server is down: start it over the serial console (needs permission on /dev/ttyUSB0).
     try:
-        result = subprocess.run(["/bin/sh", ENABLE_SCRIPT], capture_output=True, text=True, timeout=20)
+        result = subprocess.run([ENABLE_SCRIPT], capture_output=True, text=True, timeout=60)
         enable_log = (result.stdout + result.stderr).strip()
         enabled_now = result.returncode == 0
     except (OSError, subprocess.TimeoutExpired) as error:

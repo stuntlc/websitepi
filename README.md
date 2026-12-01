@@ -115,6 +115,14 @@ The legacy service continues to use `/home/q/.websitepi/google_maps_key`.
 
 ## Security and network status
 
+SEC opens on an unscanned map; **RESCAN** scans on demand and shows the updated
+map. SEC uses the top buttons for the map, usage and trust; **TOOLS**
+opens recon, DNS inspection, the Wi-Fi log and other tools. Open **INFO** for
+explanations on touchscreens, or hover over it for a short hint. Use **PREV**
+and **NEXT** to page through longer views. Select a map device to see its details and actions;
+port positions remain manually confirmed. DNS inspection is limited to
+observable traffic from associated Wi-Fi devices, not every network device.
+
 The Wi-Fi connection log on SEC reads the local Realtek system log and groups
 up to 100 recent events by MAC, with connection and disconnection counts and
 expandable event details. These counts are not lifetime totals: the router log
@@ -127,8 +135,41 @@ Otherwise it checks for serial users, sends Ctrl+C (which can interrupt a
 foreground Realtek command), waits for the shell prompt, checks for an existing
 `webs` process and sends `webs&` once. If startup cannot be confirmed, check
 manually before retrying.
-Network diagnostics, inventory and reports remain under **Legacy Network
-Tools**. The legacy per-device SMS alerts are not rate limited.
+Device policy drafts can record an optional LAN IP, a proposed MB limit, and a
+proposed Wi-Fi decision for a MAC address. They are saved in
+`security-policy-drafts.json` in the website's configured log directory.
+They are **not enforced** and do not change the existing website trust list,
+router ACL, or accounting rules. A blank limit means no proposed limit;
+zero is a proposed zero-MB limit. IP addresses can change and MAC addresses
+can be spoofed. Back up this file separately if the drafts must be preserved.
+**TOOLS > RECON** offers **ARPWALK** for the modem's ARP and phone's IPv4
+neighbor tables, and **WEBWALK** for a phone DNS/ping check and traceroute to
+Google. Phone traceroute is limited to 10 hops; ping failure alone does not
+prove DNS failed. Inventory, SMS log, alerts, reports and deep scan are also
+under **TOOLS**. The legacy per-device SMS alerts are not rate limited.
+
+An alternative Wi-Fi association SMS monitor is staged in
+`piscripts/security_wifi_alerts.py` with matching service and timer files. It
+is not installed or enabled by the existing setup and does not change legacy
+alerts. It requires a separate `security-wifi-alerts.json` in the configured
+log directory containing an `enabled` boolean and an international
+`sms_number`; it refuses to run while legacy SMS alerts are enabled. Its first
+observation establishes a baseline without messaging. It queues the first new
+association, a warning after more than five in 15 minutes, and a summary of
+subsequent associations at the end of that window. The timer checks once per
+minute and sends at most one queued message per check. It counts attempts
+before sending and caps them at 25 in any rolling 24-hour period. After a
+reboot, old attempts conservatively block sends until the new boot has lasted
+24 hours; a failed or interrupted attempt is not retried automatically.
+Alert state is stored in `security-wifi-alerts-state.json`; loss or corruption
+requires review rather than resetting it to bypass the limit. Initial setup
+requires an explicit `security_wifi_alerts.py --initialize` after verifying
+there have been no recent sends; it refuses to overwrite an existing state.
+The bounded router log can miss events or lose continuity, and repeated identical events
+may be indistinguishable. A continuity error stops alerts for review. The
+existing phone UI sender can interrupt other phone use and does not verify
+carrier delivery. This monitor has not been activated or tested by sending a
+real SMS.
 
 The SEC button opens a connection diagram with selectable devices; the manually
 confirmed port order is Pi 2, empty, Windows PC, Pi 5. Port labels do not
@@ -203,13 +244,17 @@ curl -fL -o logs/ieee-oui.csv.new https://standards-oui.ieee.org/oui/oui.csv &&
   mv logs/ieee-oui.csv.new logs/ieee-oui.csv
 ```
 
-**CHECK SIM DATA** sends Orange Belgium's
-prepaid USSD balance request on demand and displays the data line returned by
-the carrier. It temporarily opens the phone dialer, may interrupt the current
-app, and reports an error if its dialog cannot be closed. The phone must be
-available over ADB and its screen must be readable. The carrier response is
-not refreshed automatically; verify its wording before treating it as the
-remaining allowance. Phone `ccmni0` and `rndis0` RX/TX counters
+The SIM bar shows the last known balance against a 15 GB allowance. After the
+reported recharge, it stays unknown until a carrier reading is obtained;
+**TOOLS > SIM INFO** shows the source, recharge reminder, manual check and any check error. Install
+`websitepi-sim-check.service` and `websitepi-sim-check.timer` to automatically
+check at most every 30 minutes. A due check waits and retries while the phone is not awake,
+unlocked and on its home screen, while FM is active, or while website phone
+video mode is active. The phone must be available over ADB. A check opens the
+dialer and dismisses its USSD dialog; avoid using the phone until it finishes.
+If the carrier response cannot be parsed, the previous balance remains visible
+with an error rather than being treated as zero. The bar is not a carrier bill.
+Phone `ccmni0` and `rndis0` RX/TX counters
 show MiB since each interface was last reset. They overlap and are not carrier
 billing totals. The optional `security-usage.service` counts IPv4 client traffic
 forwarded through Pi `eth0` and phone `usb0`. Its per-device figures are

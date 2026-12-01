@@ -5,15 +5,23 @@ import os
 import re
 import signal
 import subprocess
+import sys
 import time
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 
 from phone_lock import phone_lock
+from device_status import fm_state
+from sim_balance import INTERVAL, parse_balance, read_state, update_state
 
 
 PHONE_PACKAGE = "com.android.phone"
 USSD_URI = "tel:%23123%2A1%23"
+VIDEO_STATE = "/tmp/websitepi-video-rotation.json"
+
+
+class CheckDeferred(RuntimeError):
+    pass
 
 
 def adb(*args):
@@ -83,8 +91,42 @@ def close_dialog():
     raise RuntimeError("USSD dialog did not close.")
 
 
-def read_balance():
+def require_idle_phone():
+    try:
+        os.stat(VIDEO_STATE)
+    except FileNotFoundError:
+        pass
+    else:
+        raise CheckDeferred("Phone video is active.")
+    try:
+        fm_active = fm_state()
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        raise CheckDeferred("Cannot verify FM state: " + str(error)) from error
+    if fm_active:
+        raise CheckDeferred("FM radio is active.")
+    activity = adb("shell", "dumpsys", "activity", "activities")
+    resumed = re.findall(r"topResumedActivity=ActivityRecord\{[^\n]*?\s([A-Za-z0-9_.]+/[A-Za-z0-9_.$]+)", activity)
+    home = adb("shell", "cmd", "package", "resolve-activity", "--brief",
+               "-a", "android.intent.action.MAIN", "-c", "android.intent.category.HOME").strip().splitlines()
+    if len(resumed) != 1 or not home or resumed[0] != home[-1]:
+        raise CheckDeferred("Phone is not on its home screen.")
+    package, activity_name = home[-1].split("/", 1)
+    home_component = package + "/" + (package + activity_name if activity_name.startswith(".") else activity_name)
+    windows = adb("shell", "dumpsys", "window")
+    focus = re.findall(r"(?m)^\s*mCurrentFocus=Window\{[^\n]*?\s([A-Za-z0-9_.]+/[A-Za-z0-9_.$]+)\}", windows)
+    if len(focus) != 1 or focus[0] != home_component:
+        raise CheckDeferred("Another window is on the phone screen.")
+    power = adb("shell", "dumpsys", "power")
+    trust = adb("shell", "dumpsys", "trust")
+    if not re.search(r"\bmWakefulness=Awake\b", power) or not re.search(
+            r"(?m)^\s*User .*?\(current\):.*\bdeviceLocked=0\b", trust):
+        raise CheckDeferred("Phone screen is locked, asleep or its state is unknown.")
+
+
+def read_balance(only_when_idle=False):
     with phone_lock():
+        if only_when_idle:
+            require_idle_phone()
         message, _ = phone_dialog(phone_ui())
         if message is not None:
             raise RuntimeError("A phone dialog is already open; close it before checking balance.")
@@ -121,9 +163,31 @@ def read_balance():
         return balance
 
 
+def check_and_save():
+    try:
+        balance = read_balance(only_when_idle=True)
+        remaining = parse_balance(balance)
+    except CheckDeferred as error:
+        return update_state({"status": "deferred", "error": str(error)})
+    except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired, ET.ParseError) as error:
+        return update_state({"status": "error", "error": str(error), "last_attempt": int(time.time())})
+    checked = int(time.time())
+    return update_state({"remaining_gb": remaining, "source": "carrier", "checked_at": checked,
+                         "last_attempt": checked, "status": "ok", "error": ""})
+
+
+def scheduled():
+    state = read_state()
+    if time.time() - state["last_attempt"] >= INTERVAL:
+        state = check_and_save()
+        if state["status"] in ("error", "deferred"):
+            print("SIM check {}: {}".format(state["status"], state["error"]), file=sys.stderr)
+
+
 def main():
-    if os.environ.get("REQUEST_METHOD") != "POST":
-        respond({"ok": False, "error": "Use POST to check the balance."}, "405 Method Not Allowed")
+    method = os.environ.get("REQUEST_METHOD")
+    if method not in ("GET", "POST"):
+        respond({"ok": False, "error": "Use GET or POST."}, "405 Method Not Allowed")
         return
     origin = os.environ.get("HTTP_ORIGIN")
     if os.environ.get("HTTP_SEC_FETCH_SITE") == "cross-site" or (
@@ -136,16 +200,12 @@ def main():
     if not require_access("json"):
         return
 
-    def interrupted(signum, frame):
-        raise RuntimeError("SIM check was interrupted.")
-
-    signal.signal(signal.SIGTERM, interrupted)
     try:
-        balance = read_balance()
-    except (OSError, RuntimeError, subprocess.TimeoutExpired, ET.ParseError) as error:
-        respond({"ok": False, "error": str(error)}, "502 Bad Gateway")
+        state = read_state() if method == "GET" else check_and_save()
+    except (OSError, ValueError) as error:
+        respond({"ok": False, "error": "SIM balance unavailable: " + str(error)}, "500 Internal Server Error")
         return
-    respond({"ok": True, "data": balance, "checked_at": int(time.time())})
+    respond({"ok": True, "balance": state})
 
 
 def respond(payload, status=None):
@@ -158,4 +218,13 @@ def respond(payload, status=None):
 
 
 if __name__ == "__main__":
-    main()
+    def interrupted(signum, frame):
+        raise RuntimeError("SIM check was interrupted.")
+
+    signal.signal(signal.SIGTERM, interrupted)
+    if sys.argv[1:] == ["--scheduled"]:
+        scheduled()
+    elif sys.argv[1:] == ["--initialize-pending"]:
+        update_state({}, seed=True)
+    else:
+        main()

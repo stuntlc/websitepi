@@ -1,0 +1,9 @@
+[Unit]
+Description=Check Wi-Fi association alerts
+
+[Timer]
+OnBootSec=90
+OnUnitActiveSec=60
+
+[Install]
+WantedBy=timers.target

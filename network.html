@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Security | Skunk Works</title>
+<link rel="stylesheet" href="responsive.css">
 <style>
 :root {
   --ink: #ffffff;
@@ -74,6 +75,8 @@ progress { width: 100%; accent-color: var(--green); }
 .device-detail strong { color: var(--green); }
 .detail-line { margin: 5px 0; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+#policy-form label, #trust-form label { display: block; margin: 8px 0; }
+#policy-form input, #policy-form select, #trust-form input { max-width: 100%; padding: 6px; background: #000; color: var(--ink); border: 1px solid var(--line); font: inherit; }
 details.panel > summary { color: var(--green); cursor: pointer; font-weight: bold; }
 #empty, #lease-empty { color: var(--amber); padding: 25px 0; }
 @media (max-width: 760px) {
@@ -81,79 +84,201 @@ details.panel > summary { color: var(--green); cursor: pointer; font-weight: bol
   header, .statusbar { align-items: flex-start; flex-direction: column; }
   .layout { grid-template-columns: 1fr; }
 }
+.sec-app { height: 100vh; height: 100dvh; max-width: none; padding: 8px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.sec-app > header { flex: none; display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 0; border: 0; }
+.sec-app h1 { font-size: 19px; letter-spacing: 2px; }
+.sec-app .actions { margin-left: auto; }
+.sec-app button, .sec-app a { padding: 6px 9px; }
+.sec-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; flex: none; }
+.sec-nav button { min-width: 0; padding: 6px 2px; }
+.sec-nav button[aria-pressed="true"] { border-color: var(--green); background: #17462b; }
+.sim-meter { min-width: 0; border: 1px solid var(--line); padding: 2px 4px; font-size: 11px; text-align: center; }
+.sim-meter progress { display: block; height: 7px; }
+.sec-tools { position: relative; }
+.sec-tools summary { height: 100%; padding: 6px 2px; text-align: center; list-style: none; border: 1px solid var(--line); background: #0b2517; cursor: pointer; }
+.sec-tools summary::-webkit-details-marker { display: none; }
+.sec-tools[data-active="true"] summary { border-color: var(--green); background: #17462b; }
+.sec-tools-menu { position: absolute; z-index: 3; right: 0; top: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(260px, 90vw); background: #000; border: 1px solid var(--line); }
+.sec-tools-menu button, .sec-tools-menu a { text-align: left; }
+.sec-app .statusbar { display: flex; flex: none; flex-direction: row; align-items: center; padding: 0; gap: 8px; font-size: 12px; }
+.sec-app .statusbar span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sec-app .layout { display: block; flex: 1 1 auto; min-height: 0; }
+.view-frame { height: 100%; overflow: hidden; border: 1px solid var(--line); background: var(--panel); }
+.view-frame[hidden] { display: none; }
+.page-flow { height: 100%; width: 100%; column-count: 1; column-gap: 0; column-fill: auto; }
+.page-content { padding: 8px; }
+.page-content > * { margin-top: 0; }
+.page-content p { break-inside: avoid; }
+.sec-app .panel-title { margin: 0 0 8px; }
+.sec-app .section-label { margin: 10px 0 6px; }
+.sec-app .leases, .sec-app .modem-neighbors, .sec-app .device-list { display: block; }
+.sec-app .device, .sec-app .lease, .sec-app .wifi-summary { margin: 4px 0; break-inside: avoid; }
+.sec-app form.device { break-inside: auto; }
+.sec-app form label, .sec-app form input, .sec-app form select, .sec-app form button { break-inside: avoid; }
+.sec-app .map-shell { overflow: visible; padding: 6px; }
+.sec-app .map-router { padding: 6px; margin: 6px auto; }
+.sec-app .map-router-title { margin-bottom: 4px; }
+.sec-app .map-path, .sec-app .port-row, .sec-app .client-row { gap: 4px; }
+.sec-app .map-device { flex-basis: 110px; padding: 5px; }
+.sec-app .map-device span, .sec-app .map-port.device span { display: none; }
+.sec-app .map-port { flex-basis: 110px; }
+.sec-app .map-port.device { padding: 5px; }
+.sec-app .map-caption { margin: 4px 0; }
+.sec-app .device-detail { padding: 6px; margin-top: 6px; }
+.sec-app .detail-line { margin: 2px 0; }
+.sec-app .compact-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sec-app .compact-form label { display: inline-flex; align-items: center; gap: 4px; margin: 0; }
+.sec-app .compact-form input { width: 14em; }
+.sec-app .compact-form input[type="number"] { width: 7em; }
+.sec-app .compact-form .detail-actions { margin: 0; gap: 6px; }
+.sec-help { margin: 4px 0; }
+.sec-help > summary { color: var(--green); cursor: pointer; width: fit-content; }
+.sec-help p { margin: 4px 0; }
+.sec-app .network-check { height: auto; border: 0; margin: 0; }
+.sec-app .output-line { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.sec-pager { display: flex; align-items: center; justify-content: center; gap: 12px; flex: none; }
+.sec-pager output { min-width: 7em; text-align: center; }
+@media (max-width: 700px) {
+  .sec-app { padding: 5px; gap: 4px; }
+  .sec-app > header { flex-direction: row; align-items: center; }
+  .sec-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); font-size: 12px; }
+  .sec-app h1 { font-size: 16px; }
+}
+@media (pointer: coarse) {
+  .sec-tools summary { min-height: 44px; display: flex; align-items: center; justify-content: center; }
+}
 </style>
-<link rel="stylesheet" href="responsive.css">
 </head>
 <body>
-<main>
+<main class="sec-app">
   <header>
-    <div>
-      <h1>SECURITY</h1>
-      <p class="subtitle">NETWORK STATUS // TOPOLOGY // OUI OBSERVATION</p>
-    </div>
-    <div class="actions"><a href="index.html">[ CONTROL ]</a><button id="refresh" type="button">[ RESCAN ]</button></div>
+    <h1>SECURITY</h1>
+    <div class="actions"><a href="index.html">CONTROL</a><button id="refresh" type="button">RESCAN</button></div>
   </header>
-  <div class="statusbar"><span id="status">SCANNING...</span><span id="updated">--</span></div>
+  <nav class="sec-nav" aria-label="Security views">
+    <button type="button" data-view-button="map" aria-pressed="true">MAP</button>
+    <div class="sim-meter" id="sim-meter" title="Orange SIM balance">
+      <span id="sim-value">SIM -- / 15 GB</span><progress id="sim-progress" max="15" aria-label="Orange SIM data remaining"></progress>
+    </div>
+    <button type="button" data-view-button="usage" aria-pressed="false">USAGE</button>
+    <button type="button" data-view-button="trust" aria-pressed="false">TRUST</button>
+    <details class="sec-tools" id="tools-menu">
+      <summary>TOOLS &#9662;</summary>
+      <div class="sec-tools-menu">
+        <button type="button" data-view-button="recon" aria-pressed="false">RECON</button>
+        <button type="button" data-view-button="dns" aria-pressed="false">DNS</button>
+        <button type="button" data-view-button="wifi" aria-pressed="false">WIFI</button>
+        <button type="button" data-view-button="devices" aria-pressed="false">DEVICES</button>
+        <button type="button" data-view-button="alerts" aria-pressed="false">ALERTS</button>
+        <button type="button" data-view-button="reports" aria-pressed="false">REPORTS</button>
+        <button type="button" data-view-button="deep" aria-pressed="false">DEEP SCAN</button>
+        <button type="button" data-view-button="balance" aria-pressed="false">SIM INFO</button>
+        <a href="smslog.html">SMS LOG</a>
+      </div>
+    </details>
+  </nav>
+  <div class="statusbar"><span id="status">PRESS RESCAN TO SCAN</span><span id="updated">--</span></div>
   <div class="layout">
-    <section class="panel">
-      <h2 class="panel-title"><span>ORANGE SIM DATA</span><span>CARRIER</span></h2>
-      <button id="sim-check" type="button">[ CHECK SIM DATA ]</button>
-      <div id="sim-status" class="device" aria-live="polite">Not checked yet.</div>
-      <p class="notice">Checks Orange prepaid on demand. The phone's current app may be interrupted. Verify the carrier's wording before treating this as remaining data.</p>
-    </section>
-    <details class="panel" open>
-      <summary>DEVICE APPROVAL AND CONNECTION MAP</summary>
-      <h2 class="panel-title"><span>SEC ACCESS</span><span>TRUSTED DEVICE</span></h2>
-      <div id="sec-access-status" class="device" aria-live="polite">Checking access...</div>
-      <p class="notice" id="transport-note">Trusted MAC addresses can be spoofed.</p>
+    <section class="view-frame" data-view="map" aria-label="Network map"><div class="page-flow"><div class="page-content">
       <h2 class="panel-title"><span>CONNECTION DIAGRAM</span><span id="map-count">0 HOSTS</span></h2>
-      <p>Hover, focus or tap a device to see its details. Port positions follow the last confirmed physical setup, not live port detection.</p>
+      <details class="sec-help"><summary title="Select a device for details. Port positions are manually confirmed.">INFO</summary><p>Hover for a summary; select a device for details and actions. Port positions are manually confirmed.</p></details>
       <div id="connection-map" class="map-shell" aria-label="Network connection diagram"></div>
       <div id="selected-device" class="device-detail" aria-live="polite">Select a device to see its OUI and traffic.</div>
-      <p class="notice">The trusted list is an inventory only, not a firewall. Automatic limits and blocking are not active.</p>
-    </details>
-    <details class="panel" id="wifi-log-panel">
+    </div></div></section>
+    <section class="view-frame" data-view="balance" aria-label="SIM balance" hidden><div class="page-flow"><div class="page-content">
+      <h2 class="panel-title">ORANGE SIM DATA</h2>
+      <button id="sim-check" type="button">CHECK SIM</button>
+      <div id="sim-status" class="device" aria-live="polite">SIM balance unavailable.</div>
+      <details class="sec-help"><summary title="Checks wait for an idle phone.">INFO</summary><p>The check waits for an awake, unlocked phone on its home screen, with FM and website video mode off. The balance is unknown until Orange confirms it.</p></details>
+    </div></div></section>
+    <section class="view-frame" data-view="trust" aria-label="Trust and policy drafts" hidden><div class="page-flow"><div class="page-content">
+      <h2 class="panel-title"><span>WEBSITE ACCESS</span><span>TRUST INVENTORY</span></h2>
+      <div id="sec-access-status" class="device" aria-live="polite">Checking access...</div>
+      <p class="notice" id="transport-note">Trusted MAC addresses can be spoofed.</p>
+      <p class="notice">Website access only; network limits and blocking are not active.</p>
+      <form id="trust-form" class="device compact-form">
+        <label>MAC <input id="trust-mac" required placeholder="02:11:22:33:44:55" autocomplete="off"></label>
+        <button type="button" id="trust-selected" title="Use the selected map device">SELECTED</button>
+        <button type="submit" name="action" value="add" title="Allow website access">TRUST</button>
+        <button type="submit" name="action" value="remove" title="Remove website trust">REMOVE</button>
+        <span id="trust-status" aria-live="polite"></span>
+      </form>
+      <details>
+        <summary>TRUSTED WEBSITE DEVICES</summary>
+        <div id="trust-inventory" class="device-list"></div>
+      </details>
+      <h2 class="panel-title"><span>DEVICE POLICY DRAFT</span><span>NOT ENFORCED</span></h2>
+      <p class="notice">Drafts only; no network access or data limits are enforced.</p>
+      <details class="sec-help"><summary title="Drafts do not change network access. Blank limit means no proposed limit.">INFO</summary><p>These settings are saved for planning only. Blank limit means no proposed limit; IP is optional and may change.</p></details>
+      <form id="policy-form" class="device compact-form">
+        <label>MAC <input id="policy-mac" required placeholder="02:11:22:33:44:55" autocomplete="off"></label>
+        <label>IP <input id="policy-ip" placeholder="10.0.0.77 (optional)" autocomplete="off"></label>
+        <label>Limit MB <input id="policy-limit" type="number" min="0" max="1000000000" step="1" placeholder="No limit"></label>
+        <label>Wi-Fi
+          <select id="policy-wifi"><option value="unchanged">Unchanged</option><option value="allow">Allow</option><option value="block">Block</option></select>
+        </label>
+        <div class="detail-actions">
+          <button type="button" id="policy-selected" title="Use the selected map device">SELECTED</button>
+          <button type="button" id="policy-load">LOAD</button>
+          <button type="submit">SAVE DRAFT</button>
+        </div>
+        <span id="policy-status" aria-live="polite">Not enforced.</span>
+      </form>
+    </div></div></section>
+    <section class="view-frame" data-view="wifi" aria-label="Wi-Fi log" hidden><div class="page-flow"><div class="page-content">
+    <details id="wifi-log-panel" open>
       <summary>WIFI CONNECTION LOG</summary>
-      <p class="notice">Counts cover only the latest 100 router events, not lifetime totals. The router's clock may be incorrect; rejected attempts may not be recorded.</p>
-      <button id="wifi-log-refresh" type="button">[ REFRESH WIFI LOG ]</button>
+      <p class="notice">Wi-Fi policies are drafts only; they do not change the router.</p>
+      <button id="wifi-policy" type="button">POLICY DRAFTS</button>
+      <button id="wifi-log-refresh" type="button">REFRESH</button>
+      <details class="sec-help"><summary title="Counts cover only the latest 100 router events.">INFO</summary><p>Counts cover only the latest 100 router events, not lifetime totals. The router's clock may be incorrect; rejected attempts may not be recorded.</p></details>
       <div id="wifi-log-status" class="device" aria-live="polite">Open this section to load the log.</div>
       <div id="wifi-log-events" class="device-list"></div>
     </details>
-    <details class="panel">
-      <summary>WIFI INSPECTION</summary>
+    </div></div></section>
+    <section class="view-frame" data-view="dns" aria-label="DNS inspection" hidden><div class="page-flow"><div class="page-content">
       <h2 class="panel-title"><span>WIFI INSPECTION</span><span>ON DEMAND</span></h2>
       <div class="detail-actions">
         <button id="inspect-start" type="button" disabled>[ START INSPECTION ]</button>
         <button id="inspect-stop" type="button" disabled>[ STOP AND CLEAR ]</button>
       </div>
       <div id="inspect-status" class="device" aria-live="polite">A trusted device is required.</div>
-      <p class="notice">Inspects associated Wi-Fi devices, including trusted ones, only while running. Records are held in memory and cleared on stop or service restart. Wi-Fi association data is sampled and may be stale. Switched traffic bypassing the Pi, IPv6 traffic, encrypted DNS, HTTPS URLs and cached lookups are not fully visible. Destination IPs and countries do not prove which website was visited.</p>
-      <p><a href="https://db-ip.com">IP Geolocation by DB-IP</a> // offline country database; approximate.</p>
+      <p class="notice">Wi-Fi traffic visible to the Pi only; encrypted DNS and switched traffic may be missed.</p>
+      <details class="sec-help"><summary title="Inspection is limited to traffic visible to the Pi.">INFO</summary><p>Inspects associated Wi-Fi devices, including trusted ones, only while running. Records are held in memory and cleared on stop or service restart. Wi-Fi association data is sampled and may be stale. Switched traffic bypassing the Pi, IPv6 traffic, encrypted DNS, HTTPS URLs and cached lookups are not fully visible. Destination IPs and countries do not prove which website was visited.</p><p><a href="https://db-ip.com">IP Geolocation by DB-IP</a> // offline country database; approximate.</p></details>
       <div id="inspect-events" class="device-list"></div>
-    </details>
-    <details class="panel">
-      <summary>LEGACY NETWORK TOOLS</summary>
+    </div></div></section>
+    <section class="view-frame" data-view="usage" aria-label="Network usage" hidden><div class="page-flow"><div class="page-content">
       <h2 class="panel-title"><span>PHONE INTERFACE TRAFFIC</span><span>COUNTERS</span></h2>
       <div id="traffic">Waiting for scan...</div>
-      <p class="notice">Counters are totals since each phone interface was last reset, not SIM billing totals. Cellular and USB totals overlap; do not add them together.</p>
+      <details class="sec-help"><summary title="Phone counters overlap and are not SIM billing totals.">INFO</summary><p>Counters are totals since each phone interface was last reset, not SIM billing totals. Cellular and USB totals overlap; do not add them together.</p></details>
       <p class="notice">Per-device SIM accounting, quotas and blocking are not active. The modem switch can bypass the Pi and modem CPU.</p>
       <h3 class="section-label">FORWARDED INTERNET USE // IPV4</h3>
-      <p class="notice">Approximate client traffic through Pi eth0 to phone usb0, measured from first discovery. It excludes Pi/phone traffic and may miss traffic during discovery, address changes or downtime. It is not a carrier bill.</p>
+      <details class="sec-help"><summary title="Approximate forwarded IPv4 traffic; not a carrier bill.">INFO</summary><p>Approximate client traffic through Pi eth0 to phone usb0, measured from first discovery. It excludes Pi/phone traffic and may miss traffic during discovery, address changes or downtime. It is not a carrier bill.</p></details>
       <div id="internet-traffic">Waiting for scan...</div>
       <h3 class="section-label">WIFI CLIENT TRAFFIC // REALTEK</h3>
-      <p class="notice">These Wi-Fi counters include local traffic and reset on reconnect. They do not measure each client's SIM data.</p>
+      <details class="sec-help"><summary title="Wi-Fi counters include local traffic and reset on reconnect.">INFO</summary><p>These Wi-Fi counters include local traffic and reset on reconnect. They do not measure each client's SIM data.</p></details>
       <div id="wifi-traffic">Waiting for scan...</div>
-      <button id="network-check" type="button">[ RUN NETWORK CHECK ]</button>
-      <iframe id="network-check-output" class="network-check" title="Network status check" hidden></iframe>
+    </div></div></section>
+    <section class="view-frame" data-view="recon" aria-label="Network reconnaissance" hidden><div class="page-flow"><div class="page-content">
+      <h2 class="panel-title"><span>RECON</span><span>ARP // TRACEROUTE</span></h2>
+      <button id="arpwalk" type="button" title="Read modem and phone neighbor tables">ARPWALK</button>
+      <button id="webwalk" type="button" title="Check DNS and trace a route from the phone">WEBWALK</button>
+      <div id="network-check-output" class="network-check" aria-live="polite" hidden></div>
+      <details class="sec-help"><summary>SCAN DETAILS</summary>
       <h3 class="section-label">DHCP LEASES // MODEM SWITCH // 10.0.0.0/24</h3>
       <div id="leases" class="leases"></div>
       <div id="lease-empty" hidden>No 10.0.0.x DHCP leases observed.</div>
       <h3 class="section-label">MODEM ARP // TELNET 10.0.0.1:8888</h3>
       <div id="modem-neighbors" class="modem-neighbors"></div>
       <div id="modem-empty" hidden>Modem Telnet data unavailable.</div>
+      </details>
+    </div></div></section>
+    <section class="view-frame" data-view="devices" aria-label="Device inventory" hidden><div class="page-flow"><div class="page-content">
       <h2 class="panel-title"><span>OUI INVENTORY</span><span>LIVE</span></h2>
       <div id="devices" class="device-list"></div>
       <div id="empty" hidden>No ARP observations returned.</div>
+    </div></div></section>
+    <section class="view-frame" data-view="alerts" aria-label="Device alerts" hidden><div class="page-flow"><div class="page-content">
       <h3 class="section-label">NEW DEVICE ALERTS // SMS</h3>
       <p class="notice">Legacy alerts are sent per newly detected device and are not rate limited.</p>
       <form id="alert-form" class="device">
@@ -162,6 +287,8 @@ details.panel > summary { color: var(--green); cursor: pointer; font-weight: bol
         <button type="submit">[ SAVE ]</button> <span id="alert-status"></span>
       </form>
       <div id="alerts"></div>
+    </div></div></section>
+    <section class="view-frame" data-view="reports" aria-label="Network reports" hidden><div class="page-flow"><div class="page-content">
       <h3 class="section-label">SEND NETWORK REPORT // SMS</h3>
       <form id="report-form" class="device">
         <input id="report-number" type="tel" placeholder="+32470123456" autocomplete="off" style="width:100%;box-sizing:border-box;margin:6px 0;background:#000;color:inherit;border:1px solid currentColor;padding:6px;font:inherit">
@@ -170,12 +297,19 @@ details.panel > summary { color: var(--green); cursor: pointer; font-weight: bol
         <button id="report-email-send" type="button">[ SEND EMAIL ]</button> <span id="email-status"></span>
         <pre id="report-preview" style="white-space:pre-wrap;font-size:11px;margin:6px 0 0"></pre>
       </form>
+    </div></div></section>
+    <section class="view-frame" data-view="deep" aria-label="Deep scan" hidden><div class="page-flow"><div class="page-content">
       <h3 class="section-label">DEEP SCAN // MODEM WIFI + LOG</h3>
       <button id="deep" type="button">[ DEEP SCAN ]</button>
       <div id="deep-status"></div>
       <div id="deep-results"></div>
       <pre id="modem-log" style="white-space:pre-wrap;font-size:11px;margin:0"></pre>
-    </details>
+    </div></div></section>
+  </div>
+  <div class="sec-pager" aria-label="Content pages">
+    <button id="page-prev" type="button">PREV</button>
+    <output id="page-count" aria-live="polite">1 / 1</output>
+    <button id="page-next" type="button">NEXT</button>
   </div>
 </main>
 <script>
@@ -195,6 +329,70 @@ let secAuthorized = false;
 let inspection = null;
 let inspectionBusy = false;
 let inspectionRequest = 0;
+let policyDrafts = null;
+let simBusy = false;
+let activeView = "map";
+const frames = Array.from(document.querySelectorAll(".view-frame"));
+const viewButtons = Array.from(document.querySelectorAll("[data-view-button]"));
+const previousPage = document.getElementById("page-prev");
+const nextPage = document.getElementById("page-next");
+const pageCount = document.getElementById("page-count");
+let pagerPending = false;
+
+function updatePager() {
+  const frame = frames.find(item => item.dataset.view === activeView);
+  if (!frame || !frame.clientWidth) return;
+  const total = Math.max(1, Math.ceil(frame.scrollWidth / frame.clientWidth));
+  const current = Math.min(total - 1, Math.max(0, Math.round(frame.scrollLeft / frame.clientWidth)));
+  frame.scrollLeft = current * frame.clientWidth;
+  previousPage.disabled = current === 0;
+  nextPage.disabled = current >= total - 1;
+  pageCount.textContent = `${current + 1} / ${total}`;
+}
+
+function schedulePager() {
+  if (pagerPending) return;
+  pagerPending = true;
+  requestAnimationFrame(() => {
+    pagerPending = false;
+    updatePager();
+  });
+}
+
+function selectView(name) {
+  const frame = frames.find(item => item.dataset.view === name);
+  if (!frame) return;
+  activeView = name;
+  frames.forEach(item => { item.hidden = item !== frame; });
+  viewButtons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.viewButton === name)));
+  const tools = document.getElementById("tools-menu");
+  tools.dataset.active = String(["recon", "dns", "wifi", "devices", "alerts", "reports", "deep", "balance"].includes(name));
+  tools.open = false;
+  frame.scrollLeft = 0;
+  schedulePager();
+  if (name === "wifi") loadWifiLog();
+}
+
+viewButtons.forEach(button => button.addEventListener("click", () => selectView(button.dataset.viewButton)));
+document.getElementById("wifi-policy").addEventListener("click", () => selectView("trust"));
+previousPage.addEventListener("click", () => {
+  const frame = frames.find(item => item.dataset.view === activeView);
+  frame.scrollLeft -= frame.clientWidth;
+  updatePager();
+});
+nextPage.addEventListener("click", () => {
+  const frame = frames.find(item => item.dataset.view === activeView);
+  frame.scrollLeft += frame.clientWidth;
+  updatePager();
+});
+frames.forEach(frame => frame.addEventListener("focusin", () => requestAnimationFrame(updatePager)));
+new MutationObserver(schedulePager).observe(document.querySelector(".layout"), {
+  childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["hidden", "open"]
+});
+window.addEventListener("resize", schedulePager);
+new MutationObserver(() => { statusElement.title = statusElement.textContent; })
+  .observe(statusElement, { childList: true, characterData: true, subtree: true });
+schedulePager();
 document.getElementById("transport-note").textContent = location.protocol === "https:"
   ? "This connection is encrypted. Trusted MAC addresses can be spoofed."
   : "HTTP is unencrypted. Trusted MAC addresses can be spoofed.";
@@ -248,7 +446,11 @@ function drawConnectionMap(data) {
     usedMacs.add(mac);
     mapDevices.set("other:" + mac, { key: "other:" + mac, title: device.label || device.hostname || device.ip || mac, device, note: "Connection not determined" });
   }
-  const button = item => `<button type="button" class="map-device" data-map-key="${escapeHtml(item.key)}" aria-pressed="${item.key === selectedKey}"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.note)}</span></button>`;
+  const button = item => {
+    const device = item.device || {};
+    const summary = [item.title, item.note, device.ip || "IP unknown", device.mac || "MAC unknown", device.vendor || "Vendor unknown"].join(" // ");
+    return `<button type="button" class="map-device" data-map-key="${escapeHtml(item.key)}" aria-pressed="${item.key === selectedKey}" title="${escapeHtml(summary)}"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.note)}</span></button>`;
+  };
   const ports = ["pi2", null, "pc", "pi5"].map((key, index) => key
     ? `<div class="map-port">${button(mapDevices.get(key))}</div>`
     : `<div class="map-port device"><strong>PORT ${index + 1} // SPARE</strong><span>Last confirmed empty; current status unknown</span></div>`).join("");
@@ -309,6 +511,7 @@ async function loadTrust() {
   if (!secAuthorized) {
     trustedDevices = null;
     trustError = "Trusted device required";
+    renderTrustInventory();
     if (selectedKey) showDevice(selectedKey);
     return;
   }
@@ -323,8 +526,62 @@ async function loadTrust() {
     trustedDevices = null;
     trustError = error.message;
   }
+  renderTrustInventory();
   if (selectedKey) showDevice(selectedKey);
 }
+
+function renderTrustInventory() {
+  const inventory = document.getElementById("trust-inventory");
+  if (!trustedDevices) {
+    inventory.textContent = trustError ? "Trust unavailable: " + trustError : "Loading trust inventory...";
+    return;
+  }
+  const macs = Array.from(new Set([...trustedDevices, ...protectedDevices])).sort();
+  inventory.innerHTML = macs.map(mac => `<div class="device">${escapeHtml(mac)}${protectedDevices.has(mac) ? " // PROTECTED" : ""}</div>`).join("") || "NO TRUSTED DEVICES";
+}
+
+async function changeTrust(mac, action) {
+  const response = await fetch("/cgi-bin/security-trust.cgi", {
+    method: "POST",
+    body: new URLSearchParams({ mac, action })
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok || !Array.isArray(result.devices) || !Array.isArray(result.protected)) throw new Error(result.error || "Invalid trusted-device response");
+  trustedDevices = new Set(result.devices);
+  protectedDevices = new Set(result.protected);
+  trustError = "";
+  renderTrustInventory();
+  if (selectedKey) showDevice(selectedKey);
+}
+
+document.getElementById("trust-selected").addEventListener("click", () => {
+  const item = mapDevices.get(selectedKey);
+  const mac = item && item.device && item.device.mac;
+  if (!mac) {
+    document.getElementById("trust-status").textContent = "Select a device with an observed MAC on the map first.";
+    return;
+  }
+  document.getElementById("trust-mac").value = mac.toUpperCase();
+  document.getElementById("trust-status").textContent = "";
+});
+document.getElementById("trust-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const status = document.getElementById("trust-status");
+  const action = event.submitter && event.submitter.value;
+  if (!secAuthorized || !trustedDevices || !["add", "remove"].includes(action)) {
+    status.textContent = "Trust is unavailable; no change made.";
+    return;
+  }
+  const mac = document.getElementById("trust-mac").value.trim().toUpperCase();
+  if (action === "remove" && !confirm("Remove this device's website access?")) return;
+  status.textContent = "SAVING WEBSITE TRUST...";
+  try {
+    await changeTrust(mac, action);
+    status.textContent = "WEBSITE TRUST UPDATED. Network blocking is not active.";
+  } catch (error) {
+    status.textContent = "TRUST UPDATE FAILED: " + error.message;
+  }
+});
 
 async function loadAccess() {
   const status = document.getElementById("sec-access-status");
@@ -339,10 +596,85 @@ async function loadAccess() {
     status.textContent = "ACCESS UNAVAILABLE: " + error.message;
   }
   await loadTrust();
+  await loadPolicies();
+  await refreshSimBalance();
   await refreshInspection();
-  if (document.getElementById("wifi-log-panel").open) await loadWifiLog();
-  if (secAuthorized) await scan();
+  if (activeView === "wifi" && document.getElementById("wifi-log-panel").open) await loadWifiLog();
 }
+
+async function loadPolicies() {
+  const status = document.getElementById("policy-status");
+  if (!secAuthorized) {
+    policyDrafts = null;
+    status.textContent = "Trusted device required; drafts are not enforced.";
+    return;
+  }
+  try {
+    const response = await fetch("/cgi-bin/security-policy.cgi", { cache: "no-store" });
+    const result = await response.json();
+    if (!response.ok || !result.ok || result.enforced !== false ||
+        !result.policies || typeof result.policies !== "object" || Array.isArray(result.policies)) {
+      throw new Error(result.error || "Invalid draft policy response");
+    }
+    policyDrafts = result.policies;
+    status.textContent = "Drafts available; nothing is enforced.";
+  } catch (error) {
+    policyDrafts = null;
+    status.textContent = "Drafts unavailable: " + error.message;
+  }
+}
+
+function showPolicyDraft(mac, observedIp) {
+  if (!policyDrafts) {
+    document.getElementById("policy-status").textContent = "Drafts unavailable; retry access or rescan.";
+    return;
+  }
+  const draft = policyDrafts[mac];
+  document.getElementById("policy-mac").value = mac;
+  document.getElementById("policy-ip").value = draft ? draft.ip : observedIp || "";
+  document.getElementById("policy-limit").value = draft && draft.limit_mb !== null ? draft.limit_mb : "";
+  document.getElementById("policy-wifi").value = draft ? draft.wifi : "unchanged";
+  document.getElementById("policy-status").textContent = draft ? "Draft loaded; not enforced." : "No saved draft for this MAC; not enforced.";
+}
+
+document.getElementById("policy-selected").addEventListener("click", () => {
+  const item = mapDevices.get(selectedKey);
+  if (!item || !item.device || !item.device.mac) {
+    document.getElementById("policy-status").textContent = "Select a device with an observed MAC first.";
+    return;
+  }
+  showPolicyDraft(item.device.mac.toUpperCase(), (item.device.ip || "").split("/")[0]);
+});
+document.getElementById("policy-load").addEventListener("click", () => {
+  showPolicyDraft(document.getElementById("policy-mac").value.trim().toUpperCase(), "");
+});
+document.getElementById("policy-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const status = document.getElementById("policy-status");
+  if (!secAuthorized || !policyDrafts) {
+    status.textContent = "Drafts unavailable; no policy saved.";
+    return;
+  }
+  const body = new URLSearchParams({
+    mac: document.getElementById("policy-mac").value,
+    ip: document.getElementById("policy-ip").value,
+    limit_mb: document.getElementById("policy-limit").value,
+    wifi: document.getElementById("policy-wifi").value
+  });
+  status.textContent = "Saving draft...";
+  try {
+    const response = await fetch("/cgi-bin/security-policy.cgi", { method: "POST", body });
+    const result = await response.json();
+    if (!response.ok || !result.ok || result.enforced !== false ||
+        !result.policies || typeof result.policies !== "object" || Array.isArray(result.policies)) {
+      throw new Error(result.error || "Invalid draft policy response");
+    }
+    policyDrafts = result.policies;
+    status.textContent = "Draft saved; not enforced.";
+  } catch (error) {
+    status.textContent = "Draft not saved: " + error.message;
+  }
+});
 
 function summarizeWifiLog(events) {
   const devices = new Map();
@@ -378,6 +710,8 @@ async function loadWifiLog() {
       throw new Error(result.error || "Invalid router log response");
     }
     const summaries = summarizeWifiLog(result.events);
+    const expanded = new Set(Array.from(events.querySelectorAll(".wifi-summary[open]"))
+      .map(item => item.dataset.wifiMac));
     status.textContent = `${summaries.length} DEVICE(S) // ${result.events.length} RECENT EVENT(S)`;
     events.innerHTML = summaries.map(summary => {
       const device = ((window.networkData || {}).devices || []).find(item => item.mac.toUpperCase() === summary.mac);
@@ -387,7 +721,7 @@ async function loadWifiLog() {
       const detail = summary.events.map(event =>
         `<p>${escapeHtml(event.time)} // ${escapeHtml(event.radio)} // ${escapeHtml(event.message)}</p>`
       ).join("");
-      return `<details class="wifi-summary"><summary><strong>${escapeHtml(name)}</strong> // CONNECTED ${summary.connected} // DISCONNECTED ${summary.disconnected}${other}</summary>${detail}</details>`;
+      return `<details class="wifi-summary" data-wifi-mac="${escapeHtml(summary.mac)}"${expanded.has(summary.mac) ? " open" : ""}><summary><strong>${escapeHtml(name)}</strong> // CONNECTED ${summary.connected} // DISCONNECTED ${summary.disconnected}${other}</summary>${detail}</details>`;
     }).join("") || "NO WIFI CONNECTION EVENTS IN THE ROUTER LOG";
   } catch (error) {
     status.textContent = "WIFI LOG UNAVAILABLE: " + error.message;
@@ -464,7 +798,15 @@ document.getElementById("inspect-stop").addEventListener("click", () => refreshI
 
 connectionMap.addEventListener("click", event => {
   const button = event.target.closest("[data-map-key]");
-  if (button) showDevice(button.dataset.mapKey);
+  if (button) {
+    showDevice(button.dataset.mapKey);
+    requestAnimationFrame(() => {
+      const frame = frames.find(item => item.dataset.view === "map");
+      const offset = selectedDevice.getBoundingClientRect().left - frame.getBoundingClientRect().left + frame.scrollLeft;
+      frame.scrollLeft = Math.floor(offset / frame.clientWidth) * frame.clientWidth;
+      updatePager();
+    });
+  }
 });
 connectionMap.addEventListener("focusin", event => {
   const button = event.target.closest("[data-map-key]");
@@ -497,7 +839,7 @@ function renderModem(data) {
   document.getElementById("modem-empty").hidden = neighbors.length > 0;
 }
 
-function render(data) {
+function render(data, notify = true) {
   window.networkData = data;
   const devices = data.devices || [];
   const traffic = (data.phone || {}).traffic || {};
@@ -557,7 +899,7 @@ function render(data) {
     configLoaded = true;
   }
   document.getElementById("alerts").innerHTML = (data.recent_alerts || []).slice().reverse().map(line => `<article class="device"><span>${escapeHtml(line)}</span></article>`).join("");
-  notifyNew(data.new_devices || []);
+  if (notify) notifyNew(data.new_devices || []);
 }
 
 let configLoaded = false;
@@ -591,6 +933,7 @@ async function scan() {
   }
   statusElement.textContent = "SCANNING...";
   if (trustError) loadTrust();
+  if (!policyDrafts) loadPolicies();
   try {
     const response = await fetch("/cgi-bin/oui.cgi?t=" + Date.now(), { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
@@ -650,7 +993,7 @@ document.getElementById("report-email-send").addEventListener("click", async () 
 
 document.getElementById("deep").addEventListener("click", async () => {
   const status = document.getElementById("deep-status");
-  status.textContent = "Enabling modem web server if needed and scanning (up to ~30s)...";
+  status.textContent = "Checking modem web server and scanning (may take over a minute)...";
   try {
     const response = await fetch("/cgi-bin/oui-deep.cgi?t=" + Date.now(), { cache: "no-store" });
     const deep = await response.json();
@@ -678,7 +1021,14 @@ async function nameDevice(event) {
     const response = await fetch("/cgi-bin/oui-label.cgi", { method: "POST", body: new URLSearchParams({ mac: button.dataset.mac, label }) });
     const type = response.headers.get("content-type") || "";
     const detail = type.startsWith("text/plain") ? (await response.text()).trim() : "";
-    if (response.ok && detail === "Saved") scan();
+    if (response.ok && detail === "Saved") {
+      const device = ((window.networkData || {}).devices || []).find(item => item.mac === button.dataset.mac);
+      if (device) {
+        device.label = label.replace(/[^\x20-\x7e]/g, "").trim().slice(0, 40);
+        device.unnamed = !device.label;
+        render(window.networkData, false);
+      }
+    }
     else {
       alert(detail || "Could not save device name: unexpected response (HTTP " + response.status + ")");
     }
@@ -693,48 +1043,104 @@ selectedDevice.addEventListener("click", async event => {
   if (!button || !trustedDevices) return;
   button.disabled = true;
   try {
-    const response = await fetch("/cgi-bin/security-trust.cgi", {
-      method: "POST",
-      body: new URLSearchParams({ mac: button.dataset.mac, action: trustedDevices.has(button.dataset.mac) ? "remove" : "add" })
-    });
-    const result = await response.json();
-    if (!response.ok || !result.ok || !Array.isArray(result.devices) || !Array.isArray(result.protected)) throw new Error(result.error || "Invalid trusted-device response");
-    trustedDevices = new Set(result.devices);
-    protectedDevices = new Set(result.protected);
-    trustError = "";
+    await changeTrust(button.dataset.mac, trustedDevices.has(button.dataset.mac) ? "remove" : "add");
   } catch (error) {
     trustError = error.message;
   }
   if (selectedKey) showDevice(selectedKey);
 });
 
-document.getElementById("refresh").addEventListener("click", scan);
-document.getElementById("sim-check").addEventListener("click", async event => {
-  const button = event.currentTarget;
+document.getElementById("refresh").addEventListener("click", () => {
+  selectView("map");
+  scan();
+});
+async function refreshSimBalance(method = "GET") {
+  const button = document.getElementById("sim-check");
   const status = document.getElementById("sim-status");
-  button.disabled = true;
-  status.textContent = "CHECKING ORANGE AND CLOSING THE PHONE DIALOG...";
+  if (!secAuthorized) {
+    status.textContent = "Trusted device required.";
+    return;
+  }
+  if (simBusy) return;
+  simBusy = true;
+  if (method === "POST") {
+    button.disabled = true;
+    status.textContent = "CHECKING ORANGE...";
+  }
   try {
-    const response = await fetch("/cgi-bin/phone-ussd.cgi", { method: "POST", cache: "no-store" });
+    const response = await fetch("/cgi-bin/phone-ussd.cgi", { method, cache: "no-store" });
     const result = await response.json();
     if (!response.ok || !result.ok) throw new Error(result.error || "HTTP " + response.status);
-    status.textContent = result.data + " // CHECKED " + new Date(result.checked_at * 1000).toLocaleString();
+    const balance = result.balance;
+    if (!balance || !["pending", "carrier"].includes(balance.source) ||
+        (balance.source === "pending" ? balance.remaining_gb !== null :
+          typeof balance.remaining_gb !== "number" || !Number.isFinite(balance.remaining_gb) || balance.remaining_gb < 0) ||
+        !["pending", "ok", "deferred", "error"].includes(balance.status) || typeof balance.error !== "string") {
+      throw new Error("Invalid SIM balance response");
+    }
+    const progress = document.getElementById("sim-progress");
+    if (balance.remaining_gb === null) progress.removeAttribute("value");
+    else progress.value = Math.min(balance.remaining_gb, 15);
+    document.getElementById("sim-value").textContent = `SIM ${balance.remaining_gb === null ? "--" : balance.remaining_gb.toFixed(2)} / 15 GB${balance.status === "error" ? " !" : ""}`;
+    const source = balance.source === "pending" ? "RECHARGE REPORTED // AWAITING ORANGE" : "CARRIER " + new Date(balance.checked_at * 1000).toLocaleString();
+    const recharge = balance.remaining_gb === 0 ? " // RECHARGE WITH ORANGE TICKET CODE" : "";
+    const detail = balance.status === "error" ? " // CHECK FAILED: " + balance.error
+      : balance.status === "deferred" ? " // WAITING: " + balance.error : "";
+    status.textContent = source + recharge + detail;
+    document.getElementById("sim-meter").title = status.textContent;
   } catch (error) {
-    status.textContent = "SIM CHECK FAILED: " + error.message;
+    status.textContent = "SIM BALANCE UNAVAILABLE: " + error.message;
+    document.getElementById("sim-meter").title = status.textContent;
+  } finally {
+    button.disabled = false;
+    simBusy = false;
+  }
+}
+document.getElementById("sim-check").addEventListener("click", () => refreshSimBalance("POST"));
+async function runRecon(button, requests) {
+  const output = document.getElementById("network-check-output");
+  output.hidden = false;
+  button.disabled = true;
+  output.textContent = "RUNNING...";
+  try {
+    const results = await Promise.all(requests.map(async request => {
+      try {
+        const response = await fetch("/cgi-bin/websh.cgi", {
+          method: "POST", cache: "no-store",
+          body: new URLSearchParams({ target: request.target, command: request.command })
+        });
+        const text = (await response.text()).trim();
+        if (!response.ok) throw new Error(text || "HTTP " + response.status);
+        return request.label + "\n" + (text || "No output.");
+      } catch (error) {
+        return request.label + "\nFAILED: " + error.message;
+      }
+    }));
+    output.replaceChildren(...results.join("\n\n").split("\n").map(line => {
+      const element = document.createElement("div");
+      element.className = "output-line";
+      element.textContent = line || "\u00a0";
+      return element;
+    }));
+  } catch (error) {
+    output.textContent = "RECON FAILED: " + error.message;
   } finally {
     button.disabled = false;
   }
-});
-document.getElementById("network-check").addEventListener("click", () => {
-  const output = document.getElementById("network-check-output");
-  output.hidden = false;
-  output.src = "/cgi-bin/netcheck.sh?t=" + Date.now();
-});
-scan();
+}
+document.getElementById("arpwalk").addEventListener("click", event => runRecon(event.currentTarget, [
+  { label: "MODEM // ARP", target: "modem", command: "arp -n" },
+  { label: "PHONE // IPV4 NEIGHBORS", target: "phone", command: "ip -4 neigh" }
+]));
+document.getElementById("webwalk").addEventListener("click", event => runRecon(event.currentTarget, [
+  { label: "PHONE // DNS + PING", target: "phone", command: "ping -c 1 -W 2 www.google.com" },
+  { label: "PHONE // TRACEROUTE", target: "phone", command: "toybox traceroute -n -m 10 -w 1 -q 1 www.google.com" }
+]));
+drawConnectionMap({ devices: [], wifi_traffic: { ok: false, error: "Press RESCAN to load Wi-Fi clients." } });
 loadAccess();
-setInterval(scan, 60000);
+setInterval(() => { if (secAuthorized) refreshSimBalance(); }, 60000);
 setInterval(() => {
-  if (secAuthorized && document.getElementById("wifi-log-panel").open) loadWifiLog();
+  if (secAuthorized && activeView === "wifi" && document.getElementById("wifi-log-panel").open) loadWifiLog();
 }, 60000);
 setInterval(() => { if (secAuthorized && inspection && inspection.active && !inspectionBusy) refreshInspection(); }, 5000);
 </script>

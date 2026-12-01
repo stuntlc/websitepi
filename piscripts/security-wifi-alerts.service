@@ -1,0 +1,11 @@
+[Unit]
+Description=WebsitePi staged Wi-Fi association SMS alerts
+After=network.target
+
+[Service]
+Type=oneshot
+User=q
+WorkingDirectory=/home/q/websd
+Environment=PATH=/usr/bin:/bin:/usr/local/bin
+ExecStart=/usr/bin/python3 /home/q/websd/piscripts/security_wifi_alerts.py
+TimeoutStartSec=90

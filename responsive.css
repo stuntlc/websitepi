@@ -62,6 +62,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .home .controls-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+@media (min-width: 640px) and (max-width: 1024px) and (orientation: landscape) {
+  .home .controls-row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
 @media (pointer: coarse) {
   main button:not(#map button), main a:not(#map a), .home button, .home a { min-height: 44px; }
   main a:not(#map a) { display: inline-flex; align-items: center; }

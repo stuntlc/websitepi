@@ -54,10 +54,12 @@ handlers.pointerover({ target, pointerType: "mouse", relatedTarget: null });
 assert.equal(interaction.selected, "pc");
 handlers.focusin({ target });
 assert.equal(interaction.selected, "pc");
-assert.ok(page.indexOf('id="sim-check"') < page.indexOf('id="connection-map"'));
+assert.ok(page.indexOf('id="sim-progress"') < page.indexOf('id="connection-map"'));
 assert.ok(!page.includes('id="topology"'));
 
-const elements = { "wifi-log-status": {}, "wifi-log-events": {} };
+const elements = { "wifi-log-status": {}, "wifi-log-events": {
+  querySelectorAll: () => [{ dataset: { wifiMac: "02:11:22:33:44:55" } }]
+} };
 const escapeSource = script.split("function escapeHtml(value) {")[1].split("\nfunction drawConnectionMap")[0];
 const escapeHtml = vm.runInNewContext("(function escapeHtml(value) {" + escapeSource + ")");
 const logSource = script.split("async function loadWifiLog() {")[1].split('\ndocument.getElementById("wifi-log-panel")')[0];
@@ -74,6 +76,7 @@ const logContext = {
 };
 vm.runInNewContext("async function loadWifiLog() {" + logSource + "\nloadWifiLog();", logContext).then(() => {
   assert.equal((elements["wifi-log-events"].innerHTML.match(/<summary>/g) || []).length, 1);
+  assert.ok(elements["wifi-log-events"].innerHTML.includes('data-wifi-mac="02:11:22:33:44:55" open'));
   assert.ok(elements["wifi-log-events"].innerHTML.includes("CONNECTED 1 // DISCONNECTED 1"));
   assert.ok(elements["wifi-log-events"].innerHTML.includes("&lt;Device&gt;"));
   assert.ok(!elements["wifi-log-events"].innerHTML.includes("<Device>"));
