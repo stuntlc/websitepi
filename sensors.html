@@ -24,11 +24,6 @@ button:hover, a:hover { border-color: var(--green); color: white; }
 .readout { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--muted); padding: 3px 0; }
 .readout span:last-child { color: var(--ink); overflow-wrap: anywhere; text-align: right; }
 canvas { width: 100%; height: 120px; display: block; margin-top: 8px; background: rgba(1, 12, 7, .55); border: 1px solid var(--line); }
-.legend { display: flex; gap: 12px; font-size: 14px; color: var(--muted); margin-top: 6px; }
-.legend span::before { content: "\2014 "; }
-.legend .x { color: var(--red); }
-.legend .y { color: var(--green); }
-.legend .z { color: var(--blue); }
 .bar-track { height: 14px; border: 1px solid var(--line); background: rgba(1, 12, 7, .55); margin-top: 8px; }
 .bar-fill { height: 100%; background: var(--green); width: 0%; transition: width .3s ease; }
 .indicator { display: inline-block; padding: 4px 10px; font-size: 14px; border: 1px solid var(--line); color: var(--muted); margin-top: 8px; }
@@ -42,7 +37,7 @@ canvas { width: 100%; height: 120px; display: block; margin-top: 8px; background
   <header>
     <div>
       <h1>SENSOR DASHBOARD</h1>
-      <p class="subtitle">LIVE PHONE SENSORS // ADB TELEMETRY</p>
+      <p class="subtitle">PHONE AND PI SENSORS // ADB + ADS1115</p>
     </div>
     <div class="actions"><a href="index.html">[ CONTROL ]</a><button id="pause" type="button">[ PAUSE ]</button></div>
   </header>
@@ -55,15 +50,32 @@ canvas { width: 100%; height: 120px; display: block; margin-top: 8px; background
     </section>
 
     <section class="panel">
-      <h2 class="panel-title"><span>ACCELEROMETER</span><span>m/s&sup2;</span></h2>
-      <canvas id="chart-accel" width="600" height="120"></canvas>
-      <div class="legend"><span class="x">X</span><span class="y">Y</span><span class="z">Z</span></div>
-      <div class="readout"><span>raw</span><span id="accel-raw">--</span></div>
+      <h2 class="panel-title"><span>PHONE LIGHT</span><span id="light-val">-- lx</span></h2>
+      <canvas id="chart-light" width="600" height="120"></canvas>
+      <div class="readout"><span>last event (phone time)</span><span id="light-event">--</span></div>
     </section>
 
     <section class="panel">
-      <h2 class="panel-title"><span>LIGHT</span><span id="light-val">-- lx</span></h2>
-      <canvas id="chart-light" width="600" height="120"></canvas>
+      <h2 class="panel-title"><span>PI LIGHT</span><span id="pi-light-val">-- V</span></h2>
+      <canvas id="chart-pi-light" width="600" height="120"></canvas>
+      <div class="readout"><span>level</span><span id="pi-light-level">--</span></div>
+      <div class="readout"><span>status</span><span id="pi-light-status">CONNECTING...</span></div>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-title"><span>PACK VOLTAGE</span><span id="pack-voltage">-- V</span></h2>
+      <canvas id="chart-pack" width="600" height="120"></canvas>
+      <div class="readout"><span>voltage range</span><span id="pack-range">--</span></div>
+      <div class="readout"><span>samples shown</span><span id="pack-count">0</span></div>
+      <div class="readout"><span>live input</span><span id="pack-live-status">CONNECTING...</span></div>
+      <div class="readout"><span>last logged voltage</span><span id="pack-logged">--</span></div>
+      <div class="readout"><span>monitoring time (this boot)</span><span id="pack-elapsed">--</span></div>
+      <div class="readout"><span>remaining time</span><span>UNKNOWN</span></div>
+      <div class="readout"><span>last sample</span><span id="pack-updated">--</span></div>
+      <div class="readout"><span>status</span><span id="pack-status">CONNECTING...</span></div>
+      <div class="readout"><span>Graph: sample sequence, not time scale; gaps break the line.</span></div>
+      <div class="readout"><span>AIN0 // 470k / 39k divider // no current measurement</span></div>
+      <div class="readout"><span>Background logging runs independently when enabled.</span></div>
     </section>
 
     <section class="panel">
@@ -73,7 +85,7 @@ canvas { width: 100%; height: 120px; display: block; margin-top: 8px; background
     </section>
 
     <section class="panel">
-      <h2 class="panel-title"><span>BATTERY</span><span id="battery-val">--%</span></h2>
+      <h2 class="panel-title"><span>PHONE BATTERY</span><span id="battery-val">--%</span></h2>
       <div class="bar-track"><div class="bar-fill" id="battery-bar"></div></div>
     </section>
 
@@ -86,17 +98,21 @@ const pauseBtn = document.getElementById("pause");
 
 const HISTORY_LEN = 60;
 const history = {
-  accel: [[], [], []],
   light: [],
+  piLight: [],
+  livePack: [],
   thermal: [],
 };
 
 let paused = false;
 let timer = null;
+let piTimer = null;
+let updating = false;
+let piUpdating = false;
 
 function parseNumbers(raw) {
   if (!raw) return [];
-  const match = raw.match(/-?\d+(\.\d+)?/g);
+  const match = raw.match(/-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g);
   return match ? match.map(Number) : [];
 }
 
@@ -145,34 +161,145 @@ function setIndicator(el, isOn, onText, offText) {
   el.classList.toggle("on", isOn);
 }
 
+function drawPackChart(samples) {
+  const canvas = document.getElementById("chart-pack");
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!samples.length) {
+    ctx.fillStyle = "#d8f5df";
+    ctx.font = "11px 'Courier New', monospace";
+    ctx.fillText("NO DATA", 8, canvas.height / 2);
+    return;
+  }
+  const values = samples.map(sample => sample.voltage);
+  let min = Math.min(...values);
+  let max = Math.max(...values);
+  document.getElementById("pack-range").textContent = min.toFixed(2) + " - " + max.toFixed(2) + " V";
+  if (min === max) { min -= 0.1; max += 0.1; }
+  const pad = (max - min) * 0.1;
+  min -= pad;
+  max += pad;
+  ctx.strokeStyle = "#78d7ff";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  samples.forEach((sample, index) => {
+    const x = samples.length === 1 ? 0 : index * canvas.width / (samples.length - 1);
+    const y = canvas.height - (sample.voltage - min) / (max - min) * canvas.height;
+    const previous = samples[index - 1];
+    if (!previous || sample.boot !== previous.boot ||
+        sample.uptime - previous.uptime > 180 || sample.uptime <= previous.uptime) {
+      ctx.moveTo(x, y);
+    } else {
+      ctx.lineTo(x, y);
+    }
+    ctx.fillStyle = "#78d7ff";
+    ctx.fillRect(x - 1, y - 1, 2, 2);
+  });
+  ctx.stroke();
+}
+
+function formatElapsed(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  return Math.floor(minutes / 60) + "h " + (minutes % 60) + "m";
+}
+
+async function updatePiSensors() {
+  if (piUpdating) return;
+  piUpdating = true;
+  try {
+    const response = await fetch("/cgi-bin/pi-sensors.cgi?t=" + Date.now(), { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || "Pi sensor read failed");
+    if (data.light) {
+      document.getElementById("pi-light-val").textContent = data.light.voltage.toFixed(3) + " V";
+      document.getElementById("pi-light-level").textContent = data.light.level;
+      document.getElementById("pi-light-status").textContent = "LIVE";
+      pushHistory(history.piLight, data.light.voltage);
+    } else {
+      document.getElementById("pi-light-val").textContent = "-- V";
+      document.getElementById("pi-light-level").textContent = "--";
+      document.getElementById("pi-light-status").textContent = data.light_error || "No reading";
+      history.piLight.length = 0;
+    }
+    drawChart("chart-pi-light", [history.piLight], ["#f2c14e"]);
+    if (data.pack) {
+      document.getElementById("pack-voltage").textContent = data.pack.voltage.toFixed(2) + " V";
+      document.getElementById("pack-live-status").textContent = "LIVE";
+      history.livePack.push(data.pack);
+      if (history.livePack.length > HISTORY_LEN) history.livePack.shift();
+    } else {
+      document.getElementById("pack-voltage").textContent = "-- V";
+      document.getElementById("pack-live-status").textContent = data.pack_error || "No live reading";
+    }
+    let samples = [];
+    if (data.battery) {
+      const battery = data.battery;
+      document.getElementById("pack-status").textContent = battery.fresh ? "RECENT SAMPLE" : "STALE // LAST READING";
+      document.getElementById("pack-logged").textContent = battery.voltage.toFixed(2) + " V";
+      document.getElementById("pack-elapsed").textContent = battery.monitoring_seconds === null
+        ? "--" : formatElapsed(battery.monitoring_seconds);
+      document.getElementById("pack-updated").textContent = new Date(battery.timestamp * 1000).toLocaleString();
+      samples = battery.samples;
+      const last = samples[samples.length - 1];
+      if (last) {
+        history.livePack = history.livePack.filter(sample => sample.boot !== last.boot || sample.uptime > last.uptime);
+      }
+    } else {
+      document.getElementById("pack-elapsed").textContent = "--";
+      document.getElementById("pack-logged").textContent = "--";
+      document.getElementById("pack-updated").textContent = "--";
+      document.getElementById("pack-range").textContent = "--";
+      document.getElementById("pack-status").textContent = data.battery_error || "No voltage history";
+    }
+    samples = samples.concat(history.livePack);
+    document.getElementById("pack-count").textContent = String(samples.length);
+    if (!samples.length) document.getElementById("pack-range").textContent = "--";
+    drawPackChart(samples);
+  } catch (error) {
+    document.getElementById("pi-light-val").textContent = "-- V";
+    document.getElementById("pi-light-level").textContent = "--";
+    document.getElementById("pack-voltage").textContent = "-- V";
+    document.getElementById("pi-light-status").textContent = "ERROR: " + error.message;
+    document.getElementById("pack-status").textContent = "ERROR: " + error.message;
+    document.getElementById("pack-live-status").textContent = "ERROR: " + error.message;
+  } finally {
+    piUpdating = false;
+  }
+}
+
 async function updateSensors() {
+  if (updating) return;
+  updating = true;
   try {
     const response = await fetch("/cgi-bin/sensors.cgi?t=" + Date.now(), { cache: "no-store" });
     const data = await response.json();
     if (!response.ok || !data.ok) throw new Error(data.error || "sensor read failed");
 
-    statusEl.textContent = "LIVE";
-    statusEl.classList.remove("error");
+    const warnings = (data.sensor_warnings || []).filter(warning => !warning.startsWith("accelerometer:"));
+    if (!data.light) warnings.push("light: no reading");
+    statusEl.textContent = warnings.length ? "PARTIAL: " + warnings.join("; ") : "LIVE";
+    statusEl.classList.toggle("error", warnings.length > 0);
     updatedEl.textContent = new Date(data.timestamp * 1000).toLocaleTimeString();
-
-    const accelValues = parseNumbers(data.accelerometer);
-    document.getElementById("accel-raw").textContent = data.accelerometer || "--";
-    if (accelValues.length >= 3) {
-      [0, 1, 2].forEach(i => pushHistory(history.accel[i], accelValues[i]));
-    }
-    drawChart("chart-accel", history.accel, ["#ff7b83", "#00ff66", "#78d7ff"]);
 
     const lightValue = parseNumbers(data.light)[0];
     if (lightValue !== undefined) {
       document.getElementById("light-val").textContent = lightValue + " lx";
       pushHistory(history.light, lightValue);
+    } else {
+      document.getElementById("light-val").textContent = "-- lx";
+      history.light.length = 0;
     }
+    document.getElementById("light-event").textContent = data.light_last_event || "--";
     drawChart("chart-light", [history.light], ["#f2c14e"]);
 
     document.getElementById("prox-raw").textContent = data.proximity || "--";
     const proxValue = parseNumbers(data.proximity)[0];
-    if (proxValue !== undefined) {
-      setIndicator(document.getElementById("prox-indicator"), proxValue === 0, "NEAR", "FAR");
+    const indicator = document.getElementById("prox-indicator");
+    if (proxValue !== undefined && Number.isFinite(data.proximity_max_range) && data.proximity_max_range > 0) {
+      setIndicator(indicator, proxValue < data.proximity_max_range, "NEAR", "FAR");
+    } else {
+      indicator.textContent = "UNKNOWN";
+      indicator.classList.remove("on");
     }
 
     if (data.battery) {
@@ -190,6 +317,8 @@ async function updateSensors() {
   } catch (error) {
     statusEl.textContent = "ERROR: " + error.message;
     statusEl.classList.add("error");
+  } finally {
+    updating = false;
   }
 }
 
@@ -198,13 +327,19 @@ pauseBtn.addEventListener("click", () => {
   pauseBtn.textContent = paused ? "[ RESUME ]" : "[ PAUSE ]";
   if (paused) {
     clearInterval(timer);
+    clearInterval(piTimer);
   } else {
+    updateSensors();
+    updatePiSensors();
     timer = setInterval(updateSensors, 1000);
+    piTimer = setInterval(updatePiSensors, 10000);
   }
 });
 
 updateSensors();
+updatePiSensors();
 timer = setInterval(updateSensors, 1000);
+piTimer = setInterval(updatePiSensors, 10000);
 </script>
 </body>
 </html>

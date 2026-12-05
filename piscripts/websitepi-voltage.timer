@@ -1,0 +1,9 @@
+[Unit]
+Description=Sample WebsitePi battery pack voltage
+
+[Timer]
+OnBootSec=15
+OnUnitActiveSec=60
+
+[Install]
+WantedBy=timers.target

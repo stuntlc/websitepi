@@ -73,6 +73,81 @@ SMS and FM radio temporarily use portrait for their touch controls, then restore
 the phone's previous rotation setting. The phone controls wait for one another
 to avoid changing orientation during an SMS or FM operation.
 
+## Phone sensors
+
+The sensor dashboard uses a small Android helper to subscribe to the phone's
+accelerometer and proximity sensors for each reading. The accelerometer is not
+displayed on the dashboard because this phone reports unreliable values.
+Install the helper from the Pi after connecting and authorizing the phone:
+
+```
+adb -s "$PHONE_SERIAL" push android/Sensors/websitepi-sensors.dex /data/local/tmp/websitepi-sensors.dex
+```
+
+Set `PHONE_SERIAL` to the phone serial shown by `adb devices`. The helper uses
+Android internal APIs and was tested with this rooted LineageOS 20 phone;
+other Android versions or ADB configurations may not support it. Reinstall
+the helper if the phone is replaced or the file is removed. The page reports
+partial data if the helper or a sensor cannot provide a reading. Proximity
+is shown as FAR at the sensor's maximum range and NEAR below it. A helper
+cannot correct faulty sensor hardware or calibration.
+The light panel shows the time of the last Android light event using the
+phone's clock; a reading can be old, and an unchanged time alone does not
+prove a fault because Android reports this sensor on change.
+
+The dashboard also shows the Pi's ADS1115 light input in volts and the
+existing brightness categories; these are not calibrated lux measurements.
+The pack-voltage graph uses the existing 470 kΩ / 39 kΩ divider on AIN0.
+Verify the wiring and divider independently before attaching a battery: the
+ADC input must remain within its supply-voltage limits.
+The software calibration factor in `ads1115.py` is approximate and should be
+checked against a suitable multimeter. Stored samples retain their original
+values and calibration factors; the graph displays them using the current
+factor.
+
+The page reads live pack voltage every ten seconds. The optional voltage timer
+records one sample per minute even when the page is closed. It retains up to
+10,080 samples in `battery-voltage.sqlite3` in the website log directory; the
+graph displays up to 1,440 recorded samples plus recent live readings, with gaps
+at interruptions and reboots. Its horizontal axis is sample sequence, not a
+uniform time scale. Monitoring time is the time between the first and
+latest sample in the current Pi boot, not confirmed time on battery. The
+website cannot detect mains power, measure current or watts, determine state
+of charge, or predict shutdown. It does not protect the battery or shut down
+the system. Follow the battery and BMS manufacturer's safe operating limits;
+do not deliberately run the pack until the BMS disconnects.
+
+Install the updated runtime configuration before deploying any of the new
+ADC readers. All ADS1115 readers must use the shared lock; old running loop
+scripts must be stopped before switching. Copy `websitepi-runtime.conf` to the
+Pi and install it first:
+
+```
+sudo install -m 644 piscripts/websitepi-runtime.conf /etc/tmpfiles.d/websitepi-runtime.conf
+sudo systemd-tmpfiles --create /etc/tmpfiles.d/websitepi-runtime.conf
+```
+
+Then deploy `ads1115.py`, `volt.py`, `light.py`, `voltloop.py`, `lightloop.py`,
+`battery_voltage.py`, `sensor.sh`, `read_light.py`, `pi-sensors.cgi`,
+`sensors.cgi`, `sensors.html`, and `index.html` together. Copy the new shared
+module before switching the existing readers. The new CGI must be executable.
+Finally install and enable the timer:
+
+```
+chmod +x cgi-bin/pi-sensors.cgi
+sudo install -m 644 piscripts/websitepi-voltage.service /etc/systemd/system/
+sudo install -m 644 piscripts/websitepi-voltage.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now websitepi-voltage.timer
+```
+
+The service uses the dedicated `websitepi` account and its existing `i2c`
+group access and log directory. Check `systemctl status websitepi-voltage.timer`
+and `journalctl -u websitepi-voltage.service` if samples do not arrive. A
+stale status indicates that the most recent sample is not from the current
+boot or is over three minutes old. Back up the database separately if the
+recorded history matters.
+
 ## Phone audio
 
 Phone audio integration is currently working and many more plugins 

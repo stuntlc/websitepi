@@ -1,0 +1,12 @@
+[Unit]
+Description=Record WebsitePi battery pack voltage
+
+[Service]
+Type=oneshot
+User=websitepi
+Group=websitepi
+WorkingDirectory=/home/q/websd
+Environment=WEBSITEPI_LOG_DIR=/var/lib/websitepi/logs
+ExecStart=/usr/bin/python3 /home/q/websd/piscripts/battery_voltage.py
+TimeoutStartSec=15
+NoNewPrivileges=yes

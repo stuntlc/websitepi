@@ -20,3 +20,8 @@ logs/oui-config.json
 logs/oui-known.json
 logs/oui-labels.json
 logs/oui-names.json
+
+# Local cross-builder inputs, outputs, and machine-specific settings
+cross/.smb-share
+cross/output/
+cross/neomutt/
