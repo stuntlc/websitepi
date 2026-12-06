@@ -57,6 +57,8 @@ button:hover, a:hover { border-color: var(--green); color: white; }
 .wifi-summary > summary { cursor: pointer; overflow-wrap: anywhere; }
 .wifi-summary p { margin: 6px 0; overflow-wrap: anywhere; }
 .notice { color: var(--amber); }
+.shutdown-notice { flex: none; border: 2px solid var(--amber); color: var(--amber); padding: 8px; overflow-wrap: anywhere; }
+.shutdown-notice[hidden] { display: none; }
 .network-check { width: 100%; height: 360px; border: 1px solid var(--line); margin-top: 10px; background: #000; }
 progress { width: 100%; accent-color: var(--green); }
 .map-shell { overflow-x: auto; border: 1px solid var(--line); padding: 14px; }
@@ -155,6 +157,7 @@ details.panel > summary { color: var(--green); cursor: pointer; font-weight: bol
     <h1>SECURITY</h1>
     <div class="actions"><a href="index.html">CONTROL</a><button id="refresh" type="button">RESCAN</button></div>
   </header>
+  <div id="shutdown-notice" class="shutdown-notice" role="status" aria-live="polite" hidden></div>
   <nav class="sec-nav" aria-label="Security views">
     <button type="button" data-view-button="map" aria-pressed="true">MAP</button>
     <div class="sim-meter" id="sim-meter" title="Orange SIM balance">
@@ -1136,8 +1139,64 @@ document.getElementById("webwalk").addEventListener("click", event => runRecon(e
   { label: "PHONE // DNS + PING", target: "phone", command: "ping -c 1 -W 2 www.google.com" },
   { label: "PHONE // TRACEROUTE", target: "phone", command: "toybox traceroute -n -m 10 -w 1 -q 1 www.google.com" }
 ]));
+let shutdownNotice = null;
+let shutdownNoticeDeadline = null;
+let shutdownNoticeOffline = false;
+let shutdownNoticeBusy = false;
+
+function renderShutdownNotice() {
+  const element = document.getElementById("shutdown-notice");
+  if (!shutdownNotice) {
+    element.hidden = true;
+    return;
+  }
+  element.hidden = false;
+  let timing = "";
+  if (shutdownNoticeDeadline !== null) {
+    const remaining = Math.max(0, Math.ceil((shutdownNoticeDeadline - performance.now()) / 1000));
+    timing = remaining
+      ? ` Estimated modem reboot in ${remaining} seconds.`
+      : " Estimated reboot time has passed; the reboot is not confirmed.";
+  }
+  element.textContent = "SHUTDOWN // " + shutdownNotice + timing +
+    (shutdownNoticeOffline ? " Connection lost; the last status may be outdated." : "") +
+    " Verify device lights before cutting power. The modem may remount its SSD after reboot; " +
+    "the timer does not confirm its internal writes are complete.";
+}
+
+async function refreshShutdownNotice() {
+  if (!secAuthorized || shutdownNoticeBusy) return;
+  shutdownNoticeBusy = true;
+  try {
+    const response = await fetch("/cgi-bin/power.cgi", { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || "Status unavailable");
+    const state = data.status;
+    if (state.action !== "global-off" || (!state.running && state.stage !== "error")) {
+      shutdownNotice = null;
+      shutdownNoticeDeadline = null;
+    } else {
+      shutdownNotice = state.message;
+      if (state.running && Number.isFinite(state.modem_reboot_at) && Number.isFinite(data.server_time)) {
+        shutdownNoticeDeadline = performance.now() + Math.max(0, state.modem_reboot_at - data.server_time) * 1000;
+      } else {
+        shutdownNoticeDeadline = null;
+      }
+    }
+    shutdownNoticeOffline = false;
+  } catch (error) {
+    shutdownNoticeOffline = true;
+    if (!shutdownNotice) shutdownNotice = "Power status unavailable; shutdown state cannot be confirmed.";
+  } finally {
+    shutdownNoticeBusy = false;
+    renderShutdownNotice();
+  }
+}
+
 drawConnectionMap({ devices: [], wifi_traffic: { ok: false, error: "Press RESCAN to load Wi-Fi clients." } });
 loadAccess();
+setInterval(refreshShutdownNotice, 2000);
+setInterval(renderShutdownNotice, 1000);
 setInterval(() => { if (secAuthorized) refreshSimBalance(); }, 60000);
 setInterval(() => {
   if (secAuthorized && activeView === "wifi" && document.getElementById("wifi-log-panel").open) loadWifiLog();

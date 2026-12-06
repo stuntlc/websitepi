@@ -81,6 +81,36 @@ vm.runInNewContext("async function runRecon(button, requests) {" + reconSource, 
   assert.equal(calls.length, 2);
   assert.ok(calls.every(call => call[0] === "phone"));
   assert.match(calls[1][1], /traceroute.*www\.google\.com/);
+  const noticeSource = script.split("let shutdownNotice = null;")[1].split("\ndrawConnectionMap(")[0];
+  const notice = { hidden: true, textContent: "" };
+  let now = 1000;
+  let offline = false;
+  const noticeContext = {
+    secAuthorized: true,
+    document: { getElementById: () => notice },
+    performance: { now: () => now },
+    fetch: async () => {
+      if (offline) throw new Error("offline");
+      return { ok: true, json: async () => ({
+        ok: true, server_time: 100, status: {
+          action: "global-off", stage: "pi2", running: true,
+          message: "Pi 2 shutdown scheduled.", modem_reboot_at: 280
+        }
+      }) };
+    }
+  };
+  vm.runInNewContext("let shutdownNotice = null;" + noticeSource, noticeContext);
+  await noticeContext.refreshShutdownNotice();
+  assert.equal(notice.hidden, false);
+  assert.match(notice.textContent, /180 seconds/);
+  offline = true;
+  now += 10000;
+  await noticeContext.refreshShutdownNotice();
+  assert.match(notice.textContent, /170 seconds/);
+  assert.match(notice.textContent, /Connection lost/);
+  now += 180000;
+  noticeContext.renderShutdownNotice();
+  assert.match(notice.textContent, /reboot is not confirmed/);
   console.log("RECON actions passed.");
 })().catch(error => {
   console.error(error);

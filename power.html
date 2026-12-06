@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Power | Skunk Works</title>
+<style>
+body { background: #000; color: #fff; font: 600 14px/1.5 "Courier New", monospace; margin: 0; }
+main { max-width: 900px; margin: auto; padding: 24px; }
+h1, h2 { color: #00ff66; }
+section { border: 1px solid #00a83f; margin: 18px 0; padding: 16px; }
+button, a { border: 1px solid #00a83f; background: #0b2517; color: #fff; padding: 10px; font: inherit; cursor: pointer; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.warning { color: #ffe066; }
+#power-status { white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+<link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+<main>
+  <h1>POWER MENU</h1>
+  <a href="sensors.html">[ SENSORS ]</a>
+  <p class="warning">Close files, transfers and PC shares before using these controls. A lost ping or ADB connection does not prove a device is off. After shutdown, check the device lights before cutting power. The page may disconnect when the modem or Pi 2 stops.</p>
+  <section>
+    <h2>COORDINATED</h2>
+    <p>Prepare Pi 5 storage, power Pi 5 and the phone, and unmount the modem drive. Shutdown schedules a modem reboot after a 180-second sleep and then schedules Pi 2 shutdown. Reboot requests the modem and Pi 2 reboots. A failed step stops later steps, but a scheduled modem reboot may still occur.</p>
+    <div class="buttons">
+      <button type="button" data-action="global-off" disabled>SHUT DOWN ALL</button>
+      <button type="button" data-action="global-reboot" disabled>REBOOT ALL</button>
+    </div>
+  </section>
+  <section>
+    <h2>INDIVIDUAL DEVICES</h2>
+    <p>Pi 5 controls unmount its removable and network drives first. A Pi 5 unmount stops its Samba service. Modem reboot unmounts its drive first.</p>
+    <div class="buttons">
+      <button type="button" data-action="pi5-off" disabled>PI 5 SHUT DOWN</button>
+      <button type="button" data-action="pi5-reboot" disabled>PI 5 REBOOT</button>
+      <button type="button" data-action="pi5-unmount" disabled>UNMOUNT PI 5 DRIVES</button>
+      <button type="button" data-action="phone-off" disabled>PHONE SHUT DOWN</button>
+      <button type="button" data-action="phone-reboot" disabled>PHONE REBOOT</button>
+      <button type="button" data-action="modem-unmount" disabled>UNMOUNT MODEM DRIVE</button>
+      <button type="button" data-action="modem-reboot" disabled>MODEM REBOOT</button>
+      <button type="button" data-action="pi2-off" disabled>PI 2 SHUT DOWN</button>
+      <button type="button" data-action="pi2-reboot" disabled>PI 2 REBOOT</button>
+    </div>
+  </section>
+  <section aria-live="polite">
+    <h2>SEQUENCE STATUS</h2>
+    <p id="power-status">Checking status...</p>
+    <p id="power-connection"></p>
+  </section>
+</main>
+<script>
+const buttons = Array.from(document.querySelectorAll("button[data-action]"));
+const status = document.getElementById("power-status");
+const connection = document.getElementById("power-connection");
+let submitting = false;
+let running = false;
+let reachable = false;
+let requestError = "";
+
+function updateButtons() {
+  for (const button of buttons) button.disabled = submitting || running || !reachable;
+}
+
+async function refreshPowerStatus() {
+  try {
+    const response = await fetch("/cgi-bin/power.cgi", { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || "Status unavailable");
+    running = data.status.running;
+    reachable = true;
+    status.textContent = data.status.message;
+    connection.textContent = requestError;
+  } catch (error) {
+    reachable = false;
+    connection.textContent = (requestError ? requestError + " " : "") + "Connection lost: " + error.message +
+      ". The last message is not proof that any device is off.";
+  }
+  updateButtons();
+}
+
+async function startPowerAction(button) {
+  const action = button.dataset.action;
+  const description = button.textContent.trim();
+  if (!confirm(description + "?\n\nClose all files and shares first. Unmount failures stop the sequence. Network loss does not prove shutdown.")) return;
+  if (prompt("Type POWER to confirm " + description + ".") !== "POWER") return;
+  requestError = "";
+  submitting = true;
+  updateButtons();
+  try {
+    const response = await fetch("/cgi-bin/power.cgi", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ action }),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || "Request failed");
+    running = true;
+    status.textContent = "Request accepted. Checking progress...";
+  } catch (error) {
+    requestError = "Request failed or its result is unknown: " + error.message +
+      ". Check status before retrying.";
+    connection.textContent = requestError;
+  } finally {
+    submitting = false;
+    updateButtons();
+    await refreshPowerStatus();
+  }
+}
+
+for (const button of buttons) button.addEventListener("click", () => startPowerAction(button));
+refreshPowerStatus();
+setInterval(refreshPowerStatus, 2000);
+</script>
+</body>
+</html>

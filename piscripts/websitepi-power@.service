@@ -1,0 +1,14 @@
+[Unit]
+Description=WebsitePi coordinated power request
+
+[Service]
+Type=oneshot
+User=q
+Group=q
+StateDirectory=websitepi-power
+StateDirectoryMode=0755
+ExecStart=/usr/bin/python3 /home/q/websd/piscripts/power-coordinator.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+TimeoutStartSec=900

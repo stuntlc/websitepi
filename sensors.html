@@ -65,6 +65,8 @@ canvas { width: 100%; height: 120px; display: block; margin-top: 8px; background
     <section class="panel">
       <h2 class="panel-title"><span>PACK VOLTAGE</span><span id="pack-voltage">-- V</span></h2>
       <canvas id="chart-pack" width="600" height="120"></canvas>
+      <button id="pack-scale-toggle" type="button" aria-pressed="false" onclick="togglePackScale()">[ SHOW FULL SCALE ]</button>
+      <div class="readout"><span>graph scale</span><span id="pack-scale">--</span></div>
       <div class="readout"><span>voltage range</span><span id="pack-range">--</span></div>
       <div class="readout"><span>samples shown</span><span id="pack-count">0</span></div>
       <div class="readout"><span>live input</span><span id="pack-live-status">CONNECTING...</span></div>
@@ -73,9 +75,10 @@ canvas { width: 100%; height: 120px; display: block; margin-top: 8px; background
       <div class="readout"><span>remaining time</span><span>UNKNOWN</span></div>
       <div class="readout"><span>last sample</span><span id="pack-updated">--</span></div>
       <div class="readout"><span>status</span><span id="pack-status">CONNECTING...</span></div>
-      <div class="readout"><span>Graph: sample sequence, not time scale; gaps break the line.</span></div>
+      <div class="readout"><span>Graph: live readings since page load; gaps break the line.</span></div>
       <div class="readout"><span>AIN0 // 470k / 39k divider // no current measurement</span></div>
       <div class="readout"><span>Background logging runs independently when enabled.</span></div>
+      <p><a href="power.html">[ POWER MENU ]</a></p>
     </section>
 
     <section class="panel">
@@ -97,6 +100,7 @@ const updatedEl = document.getElementById("updated");
 const pauseBtn = document.getElementById("pause");
 
 const HISTORY_LEN = 60;
+const PACK_HISTORY_LEN = 8640;
 const history = {
   light: [],
   piLight: [],
@@ -109,6 +113,7 @@ let timer = null;
 let piTimer = null;
 let updating = false;
 let piUpdating = false;
+let packFullScale = false;
 
 function parseNumbers(raw) {
   if (!raw) return [];
@@ -161,6 +166,14 @@ function setIndicator(el, isOn, onText, offText) {
   el.classList.toggle("on", isOn);
 }
 
+function togglePackScale() {
+  packFullScale = !packFullScale;
+  const button = document.getElementById("pack-scale-toggle");
+  button.textContent = packFullScale ? "[ SHOW ZOOMED SCALE ]" : "[ SHOW FULL SCALE ]";
+  button.setAttribute("aria-pressed", String(packFullScale));
+  drawPackChart(history.livePack);
+}
+
 function drawPackChart(samples) {
   const canvas = document.getElementById("chart-pack");
   const ctx = canvas.getContext("2d");
@@ -172,13 +185,13 @@ function drawPackChart(samples) {
     return;
   }
   const values = samples.map(sample => sample.voltage);
-  let min = Math.min(...values);
-  let max = Math.max(...values);
-  document.getElementById("pack-range").textContent = min.toFixed(2) + " - " + max.toFixed(2) + " V";
-  if (min === max) { min -= 0.1; max += 0.1; }
-  const pad = (max - min) * 0.1;
-  min -= pad;
-  max += pad;
+  const observedMin = Math.min(...values);
+  const observedMax = Math.max(...values);
+  const pad = Math.max(0.05, (observedMax - observedMin) * 0.1);
+  const min = packFullScale ? Math.min(0, observedMin) : observedMin - pad;
+  const max = packFullScale ? Math.max(16.8, observedMax) : observedMax + pad;
+  document.getElementById("pack-range").textContent = observedMin.toFixed(2) + " - " + observedMax.toFixed(2) + " V";
+  document.getElementById("pack-scale").textContent = min.toFixed(2) + " - " + max.toFixed(2) + " V";
   ctx.strokeStyle = "#78d7ff";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
@@ -224,14 +237,14 @@ async function updatePiSensors() {
     drawChart("chart-pi-light", [history.piLight], ["#f2c14e"]);
     if (data.pack) {
       document.getElementById("pack-voltage").textContent = data.pack.voltage.toFixed(2) + " V";
-      document.getElementById("pack-live-status").textContent = "LIVE";
+      document.getElementById("pack-live-status").textContent = data.pack.voltage < 0.1
+        ? "NO VOLTAGE // CHECK CONNECTION" : "LIVE";
       history.livePack.push(data.pack);
-      if (history.livePack.length > HISTORY_LEN) history.livePack.shift();
+      if (history.livePack.length > PACK_HISTORY_LEN) history.livePack.shift();
     } else {
       document.getElementById("pack-voltage").textContent = "-- V";
       document.getElementById("pack-live-status").textContent = data.pack_error || "No live reading";
     }
-    let samples = [];
     if (data.battery) {
       const battery = data.battery;
       document.getElementById("pack-status").textContent = battery.fresh ? "RECENT SAMPLE" : "STALE // LAST READING";
@@ -239,21 +252,18 @@ async function updatePiSensors() {
       document.getElementById("pack-elapsed").textContent = battery.monitoring_seconds === null
         ? "--" : formatElapsed(battery.monitoring_seconds);
       document.getElementById("pack-updated").textContent = new Date(battery.timestamp * 1000).toLocaleString();
-      samples = battery.samples;
-      const last = samples[samples.length - 1];
-      if (last) {
-        history.livePack = history.livePack.filter(sample => sample.boot !== last.boot || sample.uptime > last.uptime);
-      }
     } else {
       document.getElementById("pack-elapsed").textContent = "--";
       document.getElementById("pack-logged").textContent = "--";
       document.getElementById("pack-updated").textContent = "--";
-      document.getElementById("pack-range").textContent = "--";
       document.getElementById("pack-status").textContent = data.battery_error || "No voltage history";
     }
-    samples = samples.concat(history.livePack);
+    const samples = history.livePack;
     document.getElementById("pack-count").textContent = String(samples.length);
-    if (!samples.length) document.getElementById("pack-range").textContent = "--";
+    if (!samples.length) {
+      document.getElementById("pack-range").textContent = "--";
+      document.getElementById("pack-scale").textContent = "--";
+    }
     drawPackChart(samples);
   } catch (error) {
     document.getElementById("pi-light-val").textContent = "-- V";

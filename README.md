@@ -103,13 +103,21 @@ ADC input must remain within its supply-voltage limits.
 The software calibration factor in `ads1115.py` is approximate and should be
 checked against a suitable multimeter. Stored samples retain their original
 values and calibration factors; the graph displays them using the current
-factor.
+factor when they are read from the log.
 
 The page reads live pack voltage every ten seconds. The optional voltage timer
 records one sample per minute even when the page is closed. It retains up to
-10,080 samples in `battery-voltage.sqlite3` in the website log directory; the
-graph displays up to 1,440 recorded samples plus recent live readings, with gaps
-at interruptions and reboots. Its horizontal axis is sample sequence, not a
+10,080 samples in `battery-voltage.sqlite3` in the website log directory.
+The graph starts fresh on each page load and shows up to 8,640 live readings
+(about 24 hours at the normal refresh rate), with gaps at interruptions and
+reboots. It defaults to a zoomed vertical scale to make small changes visible;
+the full-scale button switches to a range covering at least 0 to 16.8 V,
+expanding for readings outside that range. The displayed voltage range is the
+minimum and maximum of the samples shown. Near-zero samples can mean the
+sensing connection was disconnected; the graph cannot determine the cause.
+The live reading displays `NO VOLTAGE // CHECK CONNECTION` below 0.1 V;
+this is not proof that the battery or clips are electrically safe.
+Its horizontal axis is sample sequence, not a
 uniform time scale. Monitoring time is the time between the first and
 latest sample in the current Pi boot, not confirmed time on battery. The
 website cannot detect mains power, measure current or watts, determine state
@@ -204,12 +212,26 @@ expandable event details. These counts are not lifetime totals: the router log
 can be cleared or overwritten, and its timestamps may be inaccurate. A MAC
 address does not identify a person, and rejected attempts may not appear.
 The Pi needs access to the Realtek management address at `192.168.100.254`.
-To start its web interface, run `sudo /home/q/websd/piscripts/realtek` on the
-Pi. If the interface is already responding, the command does nothing.
-Otherwise it checks for serial users, sends Ctrl+C (which can interrupt a
-foreground Realtek command), waits for the shell prompt, checks for an existing
-`webs` process and sends `webs&` once. If startup cannot be confirmed, check
-manually before retrying.
+Pi 2 uses `192.168.100.11/24` and Pi 5 uses `192.168.100.50/24` as secondary
+addresses on their existing Ethernet connections; these are not VLANs. A PC on
+the same Ethernet segment can use a separate unused `192.168.100.x/24`
+secondary address without a gateway on that subnet. The current Windows PC
+already has `192.168.100.10/24` on its `skunky` adapter. Confirm any new
+address is not already in use. The Realtek management interface may expose
+sensitive router information to devices that can reach it; use only a trusted
+network.
+
+Install `piscripts/realtek.service` and `piscripts/realtek.timer` in
+`/etc/systemd/system`, disable the older directly enabled `realtek.service`,
+reload systemd and enable `realtek.timer`. Three minutes after Pi 2 boots, the
+timer runs the startup script once. To run it manually, use
+`sudo systemctl start realtek.service`; inspect errors with
+`journalctl -u realtek.service`. If the interface is already responding, the
+command does nothing. Otherwise it checks for serial users, sends Ctrl+C
+(which can interrupt a foreground Realtek command), waits for the shell
+prompt, checks for an existing `webs` process and sends `webs&` once. There is
+no automatic retry if startup cannot be confirmed; check manually before
+retrying. Restarting the Realtek alone does not retrigger the boot timer.
 Device policy drafts can record an optional LAN IP, a proposed MB limit, and a
 proposed Wi-Fi decision for a MAC address. They are saved in
 `security-policy-drafts.json` in the website's configured log directory.
@@ -290,6 +312,56 @@ service as a fallback.
 Pi 2 FTP remains enabled for the modem's `/home/q/busybox.root`; its local
 account logins are not encrypted. Pi 2 Telnet and Samba are disabled, while
 the modem's separate storage services are unchanged.
+
+## Power menu
+
+The Power menu is linked below the Sensors voltage graph. It provides individual
+Pi 5, Pi 2, phone and modem actions and coordinated shutdown/reboot. Close all
+files and PC shares first; the modem cannot report every remote SMB client's
+pending writes. Confirmation is required for every action. Unmounts are
+normal unmounts, never forced; an error stops the sequence.
+
+The Pi 5 helper checks Samba activity, stops Samba, unmounts detected USB and
+SMB filesystems and requests the selected action. Individual unmount or a
+failure after Samba stops leaves it stopped; restart it only after checking
+and remounting storage. The modem's known
+NTFS disk is synced and unmounted before its reboot. Global shutdown schedules
+a modem-side reboot after a 180-second sleep, then schedules Pi 2 shutdown.
+The SEC page displays the status and an estimated countdown to trusted devices;
+the last status remains visible if the page disconnects. The countdown is
+not proof that either Pi is off or that the modem reboot happened. The modem
+can remount its SSD after reboot. If scheduling is uncertain or Pi 2 shutdown
+scheduling fails, the modem reboot may still occur; do not assume it was
+cancelled. Global reboot requests the modem reboot before scheduling Pi 2.
+The phone must be the only authorized ADB device and
+must have ADB root enabled. Pi 2's `q` account needs its existing verified
+passwordless SSH access to Pi 5 and noninteractive sudo on both Pis.
+
+Install `piscripts/pi5-power.py` as the root-owned executable
+`/usr/local/sbin/websitepi-pi5-power` on Pi 5. On Pi 2 install
+`piscripts/websitepi-power.socket` and `piscripts/websitepi-power@.service`
+in `/etc/systemd/system`, reload systemd and enable the socket. The website
+account may submit only fixed requests through the socket; the service runs as
+`q`, which has existing administrative privileges. The website's HTTP and
+trusted-MAC checks are not protection against an attacker on the local network.
+Only enable this control on a trusted network.
+
+The display can disconnect when the phone, modem or Pi 2 changes state. A
+missing ping or ADB connection does not confirm power-off, and the website
+cannot confirm Pi 2's own final shutdown. Check the device lights before
+turning off the power bank; modem reboot does not prove its internal flash
+writes are complete. No automatic low-voltage shutdown is configured.
+
+The Pi 2 uses the distribution's `gpsd.service` and `gpsd.socket`, enabled at
+boot, with `DEVICES="/dev/ttyACM0"` and `GPSD_OPTIONS="-n"` in
+`/etc/default/gpsd`. Disable the old `gpsd-acm.service` if it is installed:
+running it alongside the socket conflicts over port 2947. GPS data can arrive
+without a satellite fix, especially indoors.
+
+The Pi 5 STORAGE drive is mounted at `/media/q/STORAGE` through an `/etc/fstab`
+entry using the filesystem UUID, `nofail`, `nosuid`, and `nodev`. `nofail`
+allows boot to continue if the drive is missing; check the mount before using
+the cross-build tools.
 
 The shared phone UI and UDP Mic locks use `/run/websitepi`. Install
 `piscripts/websitepi-runtime.conf` in `/etc/tmpfiles.d/` and run

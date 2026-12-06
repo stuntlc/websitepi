@@ -1,0 +1,9 @@
+[Unit]
+Description=Start the Realtek web interface after boot
+
+[Timer]
+OnBootSec=3min
+Unit=realtek.service
+
+[Install]
+WantedBy=timers.target

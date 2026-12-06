@@ -1,0 +1,14 @@
+[Unit]
+Description=WebsitePi coordinated power request socket
+
+[Socket]
+ListenStream=/run/websitepi/power.sock
+SocketUser=websitepi
+SocketGroup=websitepi
+SocketMode=0600
+Accept=yes
+MaxConnections=4
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target
