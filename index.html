@@ -305,6 +305,56 @@ button:active, a:active {
   line-height: 1.5;
 }
 
+#outputPanel.active.weather-panel {
+  display: block;
+  overflow-x: hidden;
+}
+
+.weather-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: #00ff88;
+}
+
+.weather-toolbar[hidden] {
+  display: none;
+}
+
+#weatherGraph {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-bottom: 12px;
+}
+
+#outputPanel #weatherChart {
+  width: max-content;
+  font-size: 12px;
+  font-weight: normal;
+  line-height: 1.15;
+  text-align: left;
+  text-shadow: none;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+#weatherChart .weather-chart-line,
+#weatherChart .weather-chart-glyph,
+#weatherChart .weather-chart-glyph-inner {
+  display: inline-block;
+}
+
+#weatherChart .weather-chart-glyph-inner {
+  transform-origin: left center;
+}
+
+#outputPanel.weather-panel #outputContent {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
 #outputPanel .close-btn {
   display: none;
   position: absolute;
@@ -641,6 +691,11 @@ body::before { background: rgba(0, 0, 0, 0.82); }
 
 <div class="main">
   <div id="outputPanel">
+    <div id="weatherToolbar" class="weather-toolbar" hidden>
+      <span>Scroll the chart sideways to see more.</span>
+      <button type="button" onclick="closeOutputPanel()">Close</button>
+    </div>
+    <div id="weatherGraph" hidden><pre id="weatherChart"></pre></div>
     <pre id="outputContent"></pre>
   </div>
 
@@ -922,6 +977,40 @@ async function refreshDeviceStatus() {
   }
 }
 
+function renderWeatherChart(chart, text) {
+  const fragment = document.createDocumentFragment();
+  const glyphs = [];
+  const lines = text.split("\n");
+  lines.forEach((textLine, index) => {
+    const line = document.createElement("span");
+    line.className = "weather-chart-line";
+    const pattern = /[\u2800-\u28ff]+|[\u2600-\u27bf]\uFE0F|[\u{1f000}-\u{1faff}]\uFE0F?/gu;
+    let previous = 0;
+    let match;
+    while ((match = pattern.exec(textLine)) !== null) {
+      line.appendChild(document.createTextNode(textLine.slice(previous, match.index)));
+      const cell = document.createElement("span");
+      const glyph = document.createElement("span");
+      cell.className = "weather-chart-glyph";
+      glyph.className = "weather-chart-glyph-inner";
+      cell.style.width = `${match[0].codePointAt(0) <= 0x28ff ? match[0].length : 2}ch`;
+      glyph.textContent = match[0];
+      cell.appendChild(glyph);
+      line.appendChild(cell);
+      glyphs.push([cell, glyph]);
+      previous = pattern.lastIndex;
+    }
+    line.appendChild(document.createTextNode(textLine.slice(previous)));
+    fragment.appendChild(line);
+    if (index < lines.length - 1) fragment.appendChild(document.createTextNode("\n"));
+  });
+  chart.replaceChildren(fragment);
+  glyphs.forEach(([cell, glyph]) => {
+    const width = glyph.getBoundingClientRect().width;
+    if (width > 0) glyph.style.transform = `scaleX(${cell.getBoundingClientRect().width / width})`;
+  });
+}
+
 let outputRequest = 0;
 
 function runAction(script) {
@@ -960,9 +1049,17 @@ function runAction(script) {
   if (isNetworkOrWeather) {
     const request = ++outputRequest;
     const content = document.getElementById("outputContent");
+    const isWeather = script === "meteo.cgi";
+    const toolbar = document.getElementById("weatherToolbar");
+    const graph = document.getElementById("weatherGraph");
+    const chart = document.getElementById("weatherChart");
     document.getElementById("media-container").style.display = "none";
+    outputPanel.classList.toggle("weather-panel", isWeather);
     outputPanel.classList.add("active");
-    content.innerText = script === "meteo.cgi" ? "Loading weather..." : "Checking network...";
+    toolbar.hidden = !isWeather;
+    graph.hidden = true;
+    chart.textContent = "";
+    content.innerText = isWeather ? "Loading weather..." : "Checking network...";
     fetch("/cgi-bin/" + script)
       .then(async response => {
         const text = await response.text();
@@ -971,8 +1068,16 @@ function runAction(script) {
       })
       .then(text => {
         if (request !== outputRequest) return;
-        if (script === "meteo.cgi") {
-          content.innerText = text.trim() || "Weather service returned an empty response.";
+        if (isWeather) {
+          const bottom = /^└.*┘[ \t]*$/m.exec(text);
+          if (bottom) {
+            const end = bottom.index + bottom[0].length;
+            graph.hidden = false;
+            renderWeatherChart(chart, text.slice(0, end));
+            content.innerText = text.slice(end).trim();
+          } else {
+            content.innerText = text.trim() || "Weather service returned an empty response.";
+          }
           return;
         }
         content.innerText = text.replace(/<style[^>]*>.*?<\/style>/gi, '')
@@ -1017,6 +1122,7 @@ function runAction(script) {
 function closeOutputPanel() {
   outputRequest++;
   document.getElementById("outputPanel").classList.remove("active");
+  document.getElementById("outputPanel").classList.remove("weather-panel");
   document.getElementById("media-container").style.display = "flex";
 }
 

@@ -22,7 +22,8 @@ after commands.
 The Weather button opens its panel immediately while it fetches a plain-text
 forecast from wttr.in. The Pi needs `curl`, internet access and HTTPS
 certificate validation. Requests time out after 15 seconds and failures are
-shown in the panel. Deploy `index.html`, `cgi-bin/meteo.cgi`, and
+shown in the panel. The chart scrolls sideways on narrow screens, with the
+forecast details shown separately below it. Deploy `index.html`, `cgi-bin/meteo.cgi`, and
 `piscripts/meteo` together.
 
 The Pi camera's live view and saved-photo preview are rotated in the browser;
