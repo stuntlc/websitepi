@@ -446,3 +446,9 @@ they are cleared by a reboot. The page reports stale data when the service stops
 #storage
 
 There is also a 500gb ssd atached to the usb port on the modem that stores files and shares them to all connected devices over smb and ftp 
+
+#nfs storage is now also implemenented from a windows server 2025 to the modem i shared a 1tb ssd mounted in the modem 
+puma5 kernel modules where needed for this and ai and ti helped me compile them , and there or other modules now also for keybord and mouse input and dongles like usb audio or usb networking or gadgets and so on 
+some fotos and a benchmark of the nfsv3 share on intel puma 5
+<img width="2048" height="1080" alt="939744800_10164303072631867_5661254261510253216_n" src="https://github.com/user-attachments/assets/da8b12b2-491f-4623-92e4-6100d609a112" />
+<img width="2048" height="1080" alt="939670752_10164303176791867_7384414469653084397_n" src="https://github.com/user-attachments/assets/d1dc49e0-3faa-49be-82d6-db9d5bf4694a" />
