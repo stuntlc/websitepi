@@ -19,6 +19,12 @@ relay reports the GPIO level, not physical lamp operation; an input-mode pin
 can float and may not reflect the lamp. Readings refresh every 15 seconds and
 after commands.
 
+The Weather button opens its panel immediately while it fetches a plain-text
+forecast from wttr.in. The Pi needs `curl`, internet access and HTTPS
+certificate validation. Requests time out after 15 seconds and failures are
+shown in the panel. Deploy `index.html`, `cgi-bin/meteo.cgi`, and
+`piscripts/meteo` together.
+
 The Pi camera's live view and saved-photo preview are rotated in the browser;
 new photos are saved without camera-side rotation. Existing photos remain
 unchanged. The live view's rotation buttons still allow manual adjustment.

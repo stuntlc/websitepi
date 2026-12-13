@@ -1,0 +1,166 @@
+#!/bin/sh
+
+MODDIR=/tmp/usb
+MOUNTPOINT=/tmp/nfstest
+SHARE=10.0.0.77:/ssd1
+
+fail()
+{
+    echo "NFS: $*" >&2
+    exit 1
+}
+
+mounted_share()
+{
+    awk -v target="$MOUNTPOINT" '$2 == target { print $1, $3 }' /proc/mounts
+}
+
+module_loaded()
+{
+    awk -v name="$1" '$1 == name { found=1 } END { exit !found }' /proc/modules
+}
+
+show_debug()
+{
+    echo "=== Recent NFS kernel messages (may include earlier attempts) ==="
+    log=$(dmesg) || {
+        echo "NFS: could not read the kernel log" >&2
+        return 1
+    }
+    printf '%s\n' "$log" | awk '
+        /PUMA NFS:/ { messages[count++ % 10] = $0 }
+        END {
+            if (!count) {
+                print "No PUMA NFS messages found."
+                exit
+            }
+            start = count > 10 ? count - 10 : 0
+            for (i = start; i < count; i++) print messages[i % 10]
+        }
+    '
+}
+
+check_mount()
+{
+    mounted=$(mounted_share) || fail "cannot read the mount table"
+    case "$mounted" in
+        "$SHARE nfs"|"$SHARE/ nfs"|"") ;;
+        *) fail "$MOUNTPOINT is occupied by: $mounted" ;;
+    esac
+}
+
+status()
+{
+    echo "=== NFS status ==="
+    mounted=$(mounted_share) || fail "cannot read the mount table"
+    if [ -n "$mounted" ]; then
+        echo "NFS: $MOUNTPOINT: $mounted"
+    else
+        echo "NFS: $MOUNTPOINT is not mounted"
+    fi
+    for module in sunrpc lockd nfs; do
+        if module_loaded "$module"; then
+            echo "NFS: $module is loaded"
+        else
+            echo "NFS: $module is not loaded"
+        fi
+    done
+    if [ -r /sys/module/nfs/parameters/enable_ino64 ]; then
+        echo "NFS: enable_ino64=$(cat /sys/module/nfs/parameters/enable_ino64)"
+    fi
+    show_debug || fail "could not display kernel messages"
+}
+
+start()
+{
+    echo "=== Checking NFS mount ==="
+    check_mount
+    if [ -n "$mounted" ]; then
+        [ "$(cat /sys/module/nfs/parameters/enable_ino64)" = N ] ||
+            fail "share is mounted without 32-bit inode compatibility"
+        echo "NFS: $SHARE is already mounted at $MOUNTPOINT"
+        show_debug || fail "could not display kernel messages"
+        return
+    fi
+
+    for file in sunrpc-sockabi.ko lockd-sockabi.ko nfs-sockabi.ko netconfig; do
+        [ -r "$MODDIR/$file" ] || fail "missing or unreadable $MODDIR/$file"
+    done
+    [ -x "$MODDIR/mount.nfs.puma5-netconfig" ] ||
+        fail "missing or non-executable NFS mount helper"
+    [ ! -L "$MOUNTPOINT" ] || fail "$MOUNTPOINT must not be a symbolic link"
+
+    for module in sunrpc lockd nfs; do
+        if module_loaded "$module"; then
+            fail "$module is already loaded; its version cannot be verified. Use restart when safe."
+        fi
+    done
+
+    echo "=== Preparing mount directory ==="
+    if [ -d "$MOUNTPOINT" ]; then
+        echo "NFS: directory already exists: $MOUNTPOINT"
+    else
+        mkdir -p "$MOUNTPOINT" || fail "cannot create $MOUNTPOINT"
+        echo "NFS: created directory: $MOUNTPOINT"
+    fi
+
+    echo "=== Loading kernel modules ==="
+    insmod "$MODDIR/sunrpc-sockabi.ko" || fail "could not load sunrpc"
+    echo "NFS: sunrpc loaded"
+    insmod "$MODDIR/lockd-sockabi.ko" || fail "could not load lockd"
+    echo "NFS: lockd loaded"
+    insmod "$MODDIR/nfs-sockabi.ko" enable_ino64=0 || fail "could not load nfs"
+    echo "NFS: nfs loaded with 32-bit inode compatibility"
+
+    echo "=== Mounting $SHARE ==="
+    if ! "$MODDIR/mount.nfs.puma5-netconfig" -n -v -o vers=3,tcp,nolock \
+        "$SHARE" "$MOUNTPOINT"; then
+        show_debug || echo "NFS: kernel messages unavailable" >&2
+        fail "mount failed"
+    fi
+    check_mount
+    [ -n "$mounted" ] || fail "mount helper returned success but the expected mount was not found"
+    echo "NFS: $SHARE is mounted at $MOUNTPOINT"
+    show_debug || fail "could not display kernel messages"
+}
+
+stop()
+{
+    echo "=== Checking NFS mounts ==="
+    check_mount
+    other_mounts=$(awk -v target="$MOUNTPOINT" \
+        '$3 ~ /^nfs/ && $2 != target { print $1, $2, $3 }' /proc/mounts) ||
+        fail "cannot check for other NFS mounts"
+    [ -z "$other_mounts" ] || fail "other NFS mounts are present; leaving them and the modules untouched: $other_mounts"
+
+    if [ -n "$mounted" ]; then
+        echo "NFS: unmounting $MOUNTPOINT"
+        umount "$MOUNTPOINT" || fail "cannot unmount $MOUNTPOINT; the share may be in use"
+        check_mount
+        [ -z "$mounted" ] || fail "$MOUNTPOINT is still mounted"
+        echo "NFS: share unmounted"
+    else
+        echo "NFS: $MOUNTPOINT is not mounted"
+    fi
+
+    echo "=== Unloading kernel modules ==="
+    for module in nfs lockd sunrpc; do
+        if module_loaded "$module"; then
+            rmmod "$module" || fail "could not unload $module; it may be in use"
+            echo "NFS: $module unloaded"
+        else
+            echo "NFS: $module is not loaded"
+        fi
+    done
+}
+
+[ -r /proc/mounts ] || fail "cannot read /proc/mounts"
+[ -r /proc/modules ] || fail "cannot read /proc/modules"
+[ "$#" -le 1 ] || fail "usage: $0 [start|stop|restart|status]"
+case "${1:-start}" in
+    start) start ;;
+    stop) stop ;;
+    restart) stop; start ;;
+    status) status ;;
+    *) fail "usage: $0 [start|stop|restart|status]" ;;
+esac

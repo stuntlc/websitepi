@@ -1,23 +1,9 @@
 #!/bin/sh
-echo "Content-type: text/html"
-echo ""
 
-echo "<div style='margin:25px auto; width:92%; max-width:1100px; padding:10px 0; background:rgba(0,0,0,0.55); color:#0f0; font-family:Courier New, monospace; text-align:center; box-shadow:0 0 20px rgba(0,0,0,0.8); border-radius:10px;'>"
-
-if ping -c1 8.8.8.8 >/dev/null 2>&1; then
-
-    echo "<div style='display:inline-block; text-align:left; white-space:pre; font-size:15px; line-height:1.1; margin:auto; padding:0; background:none;'>"
-
-    /home/q/websd/piscripts/meteo | python3 -m ansi2html | \
-        sed -e 's/<!DOCTYPE[^>]*>//g' \
-            -e 's/<head>.*<\/head>//g' \
-            -e 's/<\/\?html>//g' \
-            -e 's/<\/\?body>//g'
-
-    echo "</div>"
-
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if weather=$(sh "$SCRIPT_DIR/../piscripts/meteo" 2>&1); then
+    printf 'Content-Type: text/plain; charset=utf-8\n\n%s\n' "$weather"
 else
-    echo "<b>Offline</b>"
+    printf 'Status: 502 Bad Gateway\nContent-Type: text/plain; charset=utf-8\n\n'
+    printf 'Weather unavailable: %s\n' "$weather"
 fi
-
-echo "</div>"

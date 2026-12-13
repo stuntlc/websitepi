@@ -922,6 +922,8 @@ async function refreshDeviceStatus() {
   }
 }
 
+let outputRequest = 0;
+
 function runAction(script) {
   if (script === "capture.sh") {
     // Close output panel if open
@@ -954,8 +956,40 @@ function runAction(script) {
   // Check if output panel is open and this is not a network/weather button
   const outputPanel = document.getElementById("outputPanel");
   const isNetworkOrWeather = script === "netcheck.sh" || script === "meteo.cgi";
+
+  if (isNetworkOrWeather) {
+    const request = ++outputRequest;
+    const content = document.getElementById("outputContent");
+    document.getElementById("media-container").style.display = "none";
+    outputPanel.classList.add("active");
+    content.innerText = script === "meteo.cgi" ? "Loading weather..." : "Checking network...";
+    fetch("/cgi-bin/" + script)
+      .then(async response => {
+        const text = await response.text();
+        if (!response.ok) throw new Error(text.trim() || `HTTP ${response.status}`);
+        return text;
+      })
+      .then(text => {
+        if (request !== outputRequest) return;
+        if (script === "meteo.cgi") {
+          content.innerText = text.trim() || "Weather service returned an empty response.";
+          return;
+        }
+        content.innerText = text.replace(/<style[^>]*>.*?<\/style>/gi, '')
+          .replace(/<script[^>]*>.*?<\/script>/gi, '')
+          .replace(/\.[\w-]+\s*\{[^}]*\}/g, '')
+          .replace(/<[^>]*>/g, '')
+          .replace(/&[a-z]+;/g, '')
+          .trim().split('\n').filter(line => line.trim()).join('\n')
+          .replace(/\n\n+/g, '\n');
+      })
+      .catch(error => {
+        if (request === outputRequest) content.innerText = `Unable to load ${script === "meteo.cgi" ? "weather" : "network status"}: ${error.message}`;
+      });
+    return;
+  }
   
-  if (outputPanel.classList.contains("active") && !isNetworkOrWeather) {
+  if (outputPanel.classList.contains("active")) {
     // Close the panel and return (button click will trigger action on next click)
     closeOutputPanel();
     return;
@@ -969,26 +1003,6 @@ function runAction(script) {
       const live = document.getElementById("live");
       const rotateControls = document.getElementById("rotateControls");
 
-      if (script === "netcheck.sh" || script === "meteo.cgi") {
-        // Hide media and show full output panel for text-based results
-        document.getElementById("media-container").style.display = "none";
-        document.getElementById("outputPanel").classList.add("active");
-        // Clean output: remove HTML tags, scripts, CSS, and trim whitespace
-        let cleanedOutput = t.replace(/<style[^>]*>.*?<\/style>/gi, '')  // Remove style tags
-                             .replace(/<script[^>]*>.*?<\/script>/gi, '')  // Remove scripts
-                             .replace(/\.[\w-]+\s*\{[^}]*\}/g, '')  // Remove CSS class definitions (.classname-with-hyphens { ... })
-                             .replace(/<[^>]*>/g, '')  // Remove HTML tags
-                             .replace(/&[a-z]+;/g, '')  // Remove HTML entities
-                             .trim();
-        // Remove leading and trailing empty lines
-        cleanedOutput = cleanedOutput.split('\n')
-                                     .filter(line => line.trim())
-                                     .join('\n')
-                                     .replace(/\n\n+/g, '\n');  // Remove excessive blank lines
-        document.getElementById("outputContent").innerText = cleanedOutput;
-        return;
-      }
-
       // Handle LED status display
       if (script === "relayon.sh") {
         output.innerText = t || "LED ON";
@@ -1001,6 +1015,7 @@ function runAction(script) {
 }
 
 function closeOutputPanel() {
+  outputRequest++;
   document.getElementById("outputPanel").classList.remove("active");
   document.getElementById("media-container").style.display = "flex";
 }

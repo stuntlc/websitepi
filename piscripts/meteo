@@ -1,1 +1,2 @@
-curl v2.wttr.in
+#!/bin/sh
+curl -fsS --connect-timeout 5 --max-time 15 'https://v2.wttr.in/?T'
