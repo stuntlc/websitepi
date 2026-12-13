@@ -22,16 +22,20 @@ class MeteoTests(unittest.TestCase):
                 env=env, capture_output=True, text=True, check=True,
             ).stdout
 
-    def test_forecast_is_plain_text_and_bounded(self):
+    def test_full_forecast_is_plain_text_and_bounded(self):
         result = self.run_cgi(
-            """case "$*" in
-  *"--connect-timeout 5 --max-time 15 https://v2.wttr.in/?T"*) ;;
-  *) echo "missing timeout or plain-text option" >&2; exit 1 ;;
-esac
-printf 'Sunny & warm\\n'
+            """if [ "$*" != "-fsS --connect-timeout 5 --max-time 15 https://v2.wttr.in/" ]; then
+  echo "missing timeout or full forecast URL" >&2
+  exit 1
+fi
+printf '\\033[32mSunny & warm 🌒\\033[0m\\nSunrise: 08:00 | Sunset: 16:00\\n'
 """
         )
-        self.assertEqual(result, "Content-Type: text/plain; charset=utf-8\n\nSunny & warm\n")
+        self.assertEqual(
+            result,
+            "Content-Type: text/plain; charset=utf-8\n\n"
+            "Sunny & warm 🌒\nSunrise: 08:00 | Sunset: 16:00\n",
+        )
 
     def test_failure_is_reported_as_bad_gateway(self):
         result = self.run_cgi('echo "connection timed out" >&2\nexit 28\n')

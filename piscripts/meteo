@@ -1,2 +1,12 @@
 #!/bin/sh
-curl -fsS --connect-timeout 5 --max-time 15 'https://v2.wttr.in/?T'
+if forecast=$(curl -fsS --connect-timeout 5 --max-time 15 'https://v2.wttr.in/'); then
+    printf '%s\n' "$forecast" | python3 -c '
+import re
+import sys
+
+ansi = rb"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"
+sys.stdout.buffer.write(re.sub(ansi, b"", sys.stdin.buffer.read()))
+'
+else
+    exit $?
+fi

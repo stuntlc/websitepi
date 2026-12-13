@@ -20,7 +20,8 @@ can float and may not reflect the lamp. Readings refresh every 15 seconds and
 after commands.
 
 The Weather button opens its panel immediately while it fetches a plain-text
-forecast from wttr.in. The Pi needs `curl`, internet access and HTTPS
+forecast from wttr.in, including its sun times and weather details. Terminal
+color codes are removed for display. The Pi needs `curl`, internet access and HTTPS
 certificate validation. Requests time out after 15 seconds and failures are
 shown in the panel. The chart scrolls sideways on narrow screens, with the
 forecast details shown separately below it. Deploy `index.html`, `cgi-bin/meteo.cgi`, and
