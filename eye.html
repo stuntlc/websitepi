@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EYE | Skunk Works</title>
+<style>
+body { background:#000; color:#65ff9d; font:16px/1.5 "Courier New",monospace; margin:24px; }
+main { max-width:1100px; margin:auto; }
+a,button { color:#fff; background:#0b2517; border:1px solid #287347; padding:10px; font:inherit; }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; border:1px solid #287347; padding:14px; }
+.error { color:#ff7b83; }
+</style>
+</head>
+<body>
+<main>
+<h1>EYE</h1>
+<p id="state" role="status">Requesting a safe update and launch on Pi 5...</p>
+<p>The app stays running after this tab closes. Background feeds can still use CPU/network.
+When ready, this tab opens the app. Use F11 for fullscreen, or click FULLSCREEN &amp; OPEN.</p>
+<button id="open" disabled>FULLSCREEN &amp; OPEN</button>
+<button id="retry" hidden>RETRY UPDATE &amp; LAUNCH</button>
+<a href="http://10.0.0.50:1337" id="link" hidden>OPEN APP</a>
+<pre id="log" aria-label="Launch debug log">Connecting...</pre>
+</main>
+<script>
+const appUrl = "http://10.0.0.50:1337";
+const state = document.getElementById("state");
+const log = document.getElementById("log");
+const openButton = document.getElementById("open");
+const retry = document.getElementById("retry");
+let timer;
+async function check(method) {
+  const response = await fetch("/cgi-bin/eye.cgi", {method, cache:"no-store"});
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw new Error(result.error || "HTTP " + response.status);
+  state.textContent = result.message;
+  log.textContent = result.log || "Waiting for Pi 5 preparation...";
+  if (result.stage === "ready" && !result.running) {
+    openButton.disabled = false;
+    document.getElementById("link").hidden = false;
+    window.setTimeout(() => location.replace(appUrl), 3000);
+    return;
+  }
+  if (result.stage === "error" && !result.running) throw new Error(result.message);
+  timer = setTimeout(() => poll(), 3000);
+}
+async function poll(method = "GET") {
+  try { await check(method); }
+  catch (error) {
+    state.textContent = "Launch not confirmed: " + error.message;
+    state.classList.add("error");
+    retry.hidden = false;
+  }
+}
+openButton.addEventListener("click", async () => {
+  try { await document.documentElement.requestFullscreen(); }
+  catch (error) { state.textContent = "Fullscreen unavailable: " + error.message + ". Opening app normally."; }
+  location.assign(appUrl);
+});
+retry.addEventListener("click", () => {
+  clearTimeout(timer);
+  retry.hidden = true;
+  state.classList.remove("error");
+  poll("POST");
+});
+poll("POST");
+</script>
+</body>
+</html>

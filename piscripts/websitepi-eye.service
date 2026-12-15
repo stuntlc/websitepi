@@ -1,0 +1,12 @@
+[Unit]
+Description=Gods Eye View background server
+
+[Service]
+Type=simple
+WorkingDirectory=/media/q/STORAGE/gods-eye-view
+Environment=PATH=/home/q/.nvm/versions/node/v24.21.0/bin:/usr/local/bin:/usr/bin:/bin
+Environment=HOST=10.0.0.50
+Environment=PORT=1337
+ExecStart=/home/q/.nvm/versions/node/v24.21.0/bin/npm run dev -- --host 10.0.0.50 --port 1337 --strictPort
+TimeoutStopSec=20
+UMask=0077

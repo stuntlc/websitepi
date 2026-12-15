@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NET | Skunk Works</title>
+<style>
+body { margin: 0; background: #000; color: #fff; font: 600 16px/1.5 "Courier New", monospace; }
+main { max-width: 900px; margin: auto; padding: 24px; }
+h1, h2 { color: #00ff66; }
+a, button { font: inherit; padding: 10px; border: 1px solid #00a83f; color: #fff; background: #0b2517; cursor: pointer; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.routes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; margin: 20px 0; }
+.route { border: 1px solid #287347; background: #06160d; padding: 14px; overflow-wrap: anywhere; }
+.route h2 { margin: 0 0 8px; font-size: 17px; }
+.route p { margin: 4px 0; }
+.path { color: #65ff9d; }
+.warning { color: #ffe066; }
+.error { color: #ff7b83; }
+.diagnostic { border: 1px solid #287347; background: #06160d; padding: 14px; margin: 20px 0; }
+.diagnostic h2 { margin: 0 0 8px; font-size: 17px; }
+.diagnostic summary { color: #00ff66; cursor: pointer; }
+.diagnostic button { margin-top: 12px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+<link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+<main>
+  <h1>NET</h1>
+  <div class="controls">
+    <a href="index.html">[ CONTROL ]</a>
+    <button type="button" id="refresh">[ REFRESH ]</button>
+  </div>
+  <section aria-labelledby="overview-heading">
+    <h2 id="overview-heading">NETWORK OVERVIEW</h2>
+    <p id="overview-state">Checking connections...</p>
+    <div class="routes" id="routes">
+      <section class="route"><h2>CH6643</h2><p id="lan-modem">LAN: Checking...</p><p id="internet-modem">Internet: Checking...</p><p class="path" id="route-modem"></p><p id="detail-modem"></p></section>
+      <section class="route"><h2>PI 2</h2><p id="lan-pi2">LAN: Checking...</p><p id="internet-pi2">Internet: Checking...</p><p class="path" id="route-pi2"></p><p id="detail-pi2"></p></section>
+      <section class="route"><h2>PI 5</h2><p id="lan-pi5">LAN: Checking...</p><p id="internet-pi5">Internet: Checking...</p><p class="path" id="route-pi5"></p><p id="detail-pi5"></p></section>
+      <section class="route"><h2>PHONE</h2><p id="lan-phone">USB: Checking...</p><p id="internet-phone">Internet: Checking...</p><p class="path" id="route-phone"></p><p id="detail-phone"></p></section>
+      <section class="route"><h2>WINDOWS PC</h2><p id="lan-pc">LAN: Checking...</p><p>Internet: Unverified</p><p>Internet access and route need a PC-side helper.</p></section>
+    </div>
+    <p id="monitor-state">Passive Pi 2 monitoring: Checking...</p>
+    <p>LAN checks show replies or link state, not guaranteed internet access. Phone status uses USB/ADB. No ping reply does not necessarily mean a device is offline.</p>
+    <p class="warning">Route switching and automatic fallback are not yet available.</p>
+  </section>
+  <section class="diagnostic">
+    <h2>INTERNET PING RESULTS</h2>
+    <p>At most one ping per target each minute while NET is open. The modem pings Google DNS (8.8.8.8); the other devices ping google.com. Phone results use the ADB user.</p>
+    <section><h3>CH6643</h3><p id="ping-state-modem">Checking...</p><pre id="ping-output-modem"></pre></section>
+    <section><h3>PI 2</h3><p id="ping-state-pi2">Checking...</p><pre id="ping-output-pi2"></pre></section>
+    <section><h3>PI 5</h3><p id="ping-state-pi5">Checking...</p><pre id="ping-output-pi5"></pre></section>
+    <section><h3>PHONE</h3><p id="ping-state-phone">Checking...</p><pre id="ping-output-phone"></pre></section>
+  </section>
+  <details class="diagnostic">
+    <summary>TRACEROUTE TO GOOGLE // PI 2</summary>
+    <p>Runs only when requested. Asterisks mean a hop did not reply; completion does not prove the destination was reached.</p>
+    <button type="button" id="trace-button">[ RUN TRACEROUTE ]</button>
+    <pre id="trace-output" role="status" aria-live="polite">Not started.</pre>
+  </details>
+  <p id="status" role="status" aria-live="polite">Checking routes...</p>
+  <p>The phone route is an Android ADB-user lookup, not a check of every app or tethered connection. No packets are sent by that lookup.</p>
+</main>
+<script>
+const routeNames = ["modem", "pi2", "pi5", "phone"];
+const status = document.getElementById("status");
+const refreshButton = document.getElementById("refresh");
+let refreshing = false;
+
+function description(name, route, pi2) {
+  if (!route || route.state === "unavailable") return "Unavailable";
+  if (route.state === "no-default") return "No default route";
+  if (route.state !== "route" || !route.interface) return "Unknown";
+  if (name === "phone") {
+    if (/^(ccmni|rmnet|wwan)/.test(route.interface)) return "Cellular";
+    if (/^wlan/.test(route.interface)) return "Wi-Fi";
+    return "Other route";
+  }
+  if (route.gateway === "192.168.0.1" && route.interface === "eth0") return "Home router";
+  if (name === "pi2" && route.interface === "usb0") return "Phone USB route";
+  if (name !== "pi2" && route.gateway === "10.0.0.11" && route.interface === "eth0") {
+    if (pi2 && pi2.state === "route" && pi2.interface === "usb0") return "Via Pi 2 -> phone USB";
+    if (pi2 && pi2.state === "route" && pi2.interface === "eth0" && pi2.gateway === "192.168.0.1") {
+      return "Via Pi 2 -> home router";
+    }
+    return "Via Pi 2 -> unknown";
+  }
+  return "Other route";
+}
+
+function showRoutes(devices) {
+  for (const name of routeNames) {
+    const route = devices[name];
+    document.getElementById("route-" + name).textContent = description(name, route, devices.pi2);
+    const detail = document.getElementById("detail-" + name);
+    if (route && route.state === "route" && route.interface) {
+      detail.textContent = (route.gateway ? "Gateway: " + route.gateway + " / " : "") + "Interface: " + route.interface;
+    } else {
+      detail.textContent = route && route.error ? route.error : "";
+    }
+  }
+}
+
+function latency(ping) {
+  const match = ping && ping.output && ping.output.match(/\btime([=<])\s*([\d.]+)\s*ms/i);
+  return match ? " // " + (match[1] === "<" ? "<" : "") + match[2] + " ms" : "";
+}
+
+function showPing(name, ping) {
+  const state = document.getElementById("ping-state-" + name);
+  const output = document.getElementById("ping-output-" + name);
+  const labels = {"success": "Google replied", "no-reply": "No reply", "error": "Ping error"};
+  const label = ping && labels[ping.state] ? labels[ping.state] : "Ping unavailable";
+  const checked = ping && Number.isFinite(ping.checked_at) ?
+    " // Last checked: " + new Date(ping.checked_at * 1000).toLocaleString() : "";
+  state.textContent = label + checked;
+  state.classList.toggle("error", !ping || ping.state !== "success");
+  output.textContent = ping ? (ping.output || ping.error || "") : "";
+}
+
+function showOverview(lan, pings, monitor) {
+  for (const name of ["modem", "pi2", "pi5", "phone", "pc"]) {
+    const item = lan[name];
+    let text = "Unverified";
+    if (item && item.state === "success") text = "Responding" + latency(item);
+    if (item && item.state === "no-reply") text = "No reply";
+    if (item && item.state === "up") text = name === "pi2" ? "Ethernet link up" : "ADB connected";
+    if (item && item.state === "down") text = "Link down";
+    const element = document.getElementById("lan-" + name);
+    element.textContent = (name === "phone" ? "USB: " : "LAN: ") + text;
+    element.classList.toggle("error", !!item && (item.state === "no-reply" || item.state === "down"));
+  }
+  for (const name of routeNames) {
+    const ping = pings[name];
+    let text = "Unverified";
+    if (ping && ping.state === "success") text = "Google replied" + latency(ping);
+    if (ping && ping.state === "no-reply") text = "No reply";
+    if (ping && ping.state === "error") text = "Check failed";
+    const element = document.getElementById("internet-" + name);
+    element.textContent = "Internet: " + text;
+    element.classList.toggle("error", !!ping && (ping.state === "no-reply" || ping.state === "error"));
+    showPing(name, ping);
+  }
+  const replies = routeNames.filter(name => pings[name] && pings[name].state === "success").length;
+  document.getElementById("overview-state").textContent =
+    replies + " of 4 devices have a confirmed internet ping reply. Windows internet is unverified.";
+  document.getElementById("monitor-state").textContent = monitor && monitor.state === "active" ?
+    "Passive monitor: watching Pi 2 default link and route; upstream outages may not be detected." :
+    "Passive monitor unavailable" + (monitor && (monitor.detail || monitor.error) ? ": " + (monitor.detail || monitor.error) : ".");
+}
+
+async function refreshRoutes() {
+  if (refreshing) return;
+  refreshing = true;
+  refreshButton.disabled = true;
+  status.classList.remove("error");
+  status.textContent = "Checking routes...";
+  try {
+    const response = await fetch("/cgi-bin/internet-status.cgi", { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const result = await response.json();
+    if (!result.ok || !result.devices) throw new Error(result.error || "Invalid route status.");
+    showRoutes(result.devices);
+    showOverview(result.lan || {}, result.pings || {}, result.monitor);
+    status.textContent = "Connection, route and ping checks completed.";
+  } catch (error) {
+    showRoutes({});
+    showOverview({}, {}, null);
+    status.classList.add("error");
+    status.textContent = "Route status unavailable: " + error.message;
+  } finally {
+    refreshing = false;
+    refreshButton.disabled = false;
+  }
+}
+
+async function runTrace() {
+  const button = document.getElementById("trace-button");
+  const output = document.getElementById("trace-output");
+  button.disabled = true;
+  output.textContent = "Running traceroute from Pi 2...";
+  try {
+    const response = await fetch("/cgi-bin/internet-trace.cgi", {method: "POST", cache: "no-store"});
+    if (!(response.headers.get("Content-Type") || "").includes("application/json")) {
+      throw new Error("HTTP " + response.status);
+    }
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(result.error || "Traceroute failed.");
+    output.textContent = result.output;
+  } catch (error) {
+    output.textContent = "Traceroute unavailable: " + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+refreshButton.addEventListener("click", refreshRoutes);
+document.getElementById("trace-button").addEventListener("click", runTrace);
+refreshRoutes();
+setInterval(refreshRoutes, 60000);
+</script>
+</body>
+</html>

@@ -642,37 +642,40 @@ body::before { background: rgba(0, 0, 0, 0.82); }
   <h1>SKUNK WORKS NOC</h1>
   
   <div class="controls-row">
-    <button onclick="location.href='network.html'">◎SEC</button>
+    <button onclick="location.href='network.html'">🔥SEC</button>
+    <button onclick="location.href='net.html'">🌐NET</button>
+    <a href="eye.html" target="_blank" rel="noopener">🕵️‍♂️EYE</a>
     <button onclick="location.href='sms.html'">💬SMS</button>
     <button onclick="runAction('capture.sh')">📸Cheese</button>
     <button onclick="startLive()">🎥Live</button>
     <button onclick="location.href='sensors.html'">📊Sensors</button>
     <div class="device-switch" id="switch-fm" role="group" aria-label="FM control">
       <span>📻FM</span><span class="device-switch-track">
-        <button type="button" aria-label="FM off" aria-pressed="false" onclick="switchDevice(this, 'fmphoneoff', 'FM OFF')">off</button>
-        <button type="button" aria-label="FM on" aria-pressed="false" onclick="switchDevice(this, 'fmradiophone', 'FM ON')">on</button>
+        <button type="button" aria-label="FM off" aria-pressed="false" onclick="switchDevice(this, 'fmphoneoff', 'FM OFF')">🔴off</button>
+        <button type="button" aria-label="FM on" aria-pressed="false" onclick="switchDevice(this, 'fmradiophone', 'FM ON')">🟢on</button>
       </span>
     </div>
-    <button onclick="location.href='http://10.0.0.50:8073/#freq=102100000,mod=wfm,sql=-150'">webRF</button>
+    <button onclick="location.href='http://10.0.0.50:8073/#freq=102100000,mod=wfm,sql=-150'">📶webRF</button>
   </div>
 
   <div class="controls-row">
-    <button onclick="location.href='websh.html'">⌘WebShell</button>
+    <button onclick="location.href='websh.html'">💻WebShell</button>
     <button onclick="location.href='btmic.html'">🎙BT Mic</button>
     <button onclick="location.href='udpmic.html'">📡UDP Mic</button>
     <div class="device-switch" id="switch-led" role="group" aria-label="LED control">
       <span>⚡LED</span><span class="device-switch-track">
-        <button type="button" aria-label="LED off" aria-pressed="false" onclick="switchDevice(this, 'relayoff.sh', 'LED OFF')">off</button>
-        <button type="button" aria-label="LED on" aria-pressed="false" onclick="switchDevice(this, 'relayon.sh', 'LED ON')">on</button>
+        <button type="button" aria-label="LED off" aria-pressed="false" onclick="switchDevice(this, 'relayoff.sh', 'LED OFF')">🔴off</button>
+        <button type="button" aria-label="LED on" aria-pressed="false" onclick="switchDevice(this, 'relayon.sh', 'LED ON')">🟢on</button>
       </span>
     </div>
     <div class="device-switch" id="switch-flash" role="group" aria-label="Phone flashlight control">
       <span>🔦FLASH</span><span class="device-switch-track">
-        <button type="button" aria-label="Phone flashlight off" aria-pressed="false" onclick="switchDevice(this, 'phonelight0', 'Flashlight OFF')">off</button>
-        <button type="button" aria-label="Phone flashlight on" aria-pressed="false" onclick="switchDevice(this, 'phonelight1', 'Flashlight ON')">on</button>
+        <button type="button" aria-label="Phone flashlight off" aria-pressed="false" onclick="switchDevice(this, 'phonelight0', 'Flashlight OFF')">🔴off</button>
+        <button type="button" aria-label="Phone flashlight on" aria-pressed="false" onclick="switchDevice(this, 'phonelight1', 'Flashlight ON')">🟢on</button>
       </span>
     </div>
     <button onclick="location.href='phone-light.html'">🔦Signals</button>
+    <button onclick="location.href='modem-led.html'">🚦Modem LEDs</button>
     <button onclick="runAction('meteo.cgi')">🌦Weather</button>
     <button onclick="runAction('cleanup.sh')">🧹Clean</button>
     <button onclick="capturePhoneCameras()">📱Camera</button>
@@ -693,7 +696,7 @@ body::before { background: rgba(0, 0, 0, 0.82); }
   <div id="outputPanel">
     <div id="weatherToolbar" class="weather-toolbar" hidden>
       <span>Scroll the chart sideways to see more.</span>
-      <button type="button" onclick="closeOutputPanel()">Close</button>
+      <button type="button" onclick="closeOutputPanel()">❌Close</button>
     </div>
     <div id="weatherGraph" hidden><pre id="weatherChart"></pre></div>
     <pre id="outputContent"></pre>
@@ -710,8 +713,8 @@ body::before { background: rgba(0, 0, 0, 0.82); }
       <div style="position: relative; display: inline-block; width: 100%;">
         <img id="live" src="" alt="Live camera stream">
         <div id="rotateControls">
-          <button onclick="rotateLeft()">⟲Left</button>
-          <button onclick="rotateRight()">⟳Right</button>
+          <button onclick="rotateLeft()">↩️Left</button>
+          <button onclick="rotateRight()">↪️Right</button>
         </div>
       </div>
     </div>
@@ -728,16 +731,16 @@ body::before { background: rgba(0, 0, 0, 0.82); }
         <img id="phoneRear" class="phonePhoto" alt="Rear phone camera photo">
         <div class="phonePhotoLabel">REAR</div>
         <div class="phonePhotoControls">
-          <button onclick="rotatePhonePhoto('rear', -90)">⟲L</button>
-          <button onclick="rotatePhonePhoto('rear', 90)">⟳R</button>
+          <button onclick="rotatePhonePhoto('rear', -90)">↩️L</button>
+          <button onclick="rotatePhonePhoto('rear', 90)">↪️R</button>
         </div>
       </div>
       <div class="phonePhotoFrame">
         <img id="phoneFront" class="phonePhoto" alt="Front phone camera photo">
         <div class="phonePhotoLabel">FRONT</div>
         <div class="phonePhotoControls">
-          <button onclick="rotatePhonePhoto('front', -90)">⟲L</button>
-          <button onclick="rotatePhonePhoto('front', 90)">⟳R</button>
+          <button onclick="rotatePhonePhoto('front', -90)">↩️L</button>
+          <button onclick="rotatePhonePhoto('front', 90)">↪️R</button>
         </div>
       </div>
     </div>

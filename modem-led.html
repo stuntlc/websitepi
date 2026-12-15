@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modem LEDs | Skunk Works</title>
+<style>
+body { margin: 0; background: #000; color: #fff; font: 600 16px/1.5 "Courier New", monospace; }
+main { max-width: 720px; margin: auto; padding: 24px; }
+h1 { color: #00ff66; }
+button, a, select { font: inherit; padding: 10px; border: 1px solid #00a83f; color: #fff; background: #0b2517; }
+button, a { cursor: pointer; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; align-items: center; }
+.warning { color: #ffe066; }
+.error { color: #ff7b83; }
+.preview { color: #777; font-size: 16px; line-height: 1.8; overflow-x: auto; }
+.lit { color: #fff; text-shadow: 0 0 10px #fff; }
+.blue.lit { color: #61baff; text-shadow: 0 0 10px #1688ff; }
+</style>
+<link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+<main>
+  <h1>MODEM LEDS</h1>
+  <a href="index.html">[ CONTROL ]</a>
+  <p class="warning">Experimental: changing modem LEDs may interfere with status indicators or reboot the modem. Flashing light can affect photosensitive people.</p>
+  <p>Each test lasts about five seconds. The normal LED daemon stays running and may override it. The tool then requests off; it cannot restore or verify the previous state.</p>
+  <p>The driver names three blue LEDs. Other physical colors and exact timing have not been verified; the modem does not offer arbitrary RGB colors. Flash modes are available only for LEDs whose configurations were read.</p>
+  <h2>REQUEST PREVIEW</h2>
+  <p>This animation is only a preview, not a reading from the modem.</p>
+  <pre class="preview"><span id="power">[ o ] POWER</span>
+<span id="downstream">[ o ] DOWNSTREAM</span>
+<span id="upstream">[ o ] UPSTREAM</span>
+<span id="online">[ o ] ONLINE</span>
+<span id="link">[ o ] LINK</span>
+<span id="voice1">[ o ] VOICE 1</span>
+<span id="voice2">[ o ] VOICE 2</span>
+<span id="battery">[ o ] BATTERY</span>
+<span class="blue" id="downstream_blue">[ o ] DOWNSTREAM BLUE</span>
+<span class="blue" id="upstream_blue">[ o ] UPSTREAM BLUE</span>
+<span class="blue" id="link_blue">[ o ] LINK BLUE</span></pre>
+  <div class="controls">
+    <label for="led">LED</label>
+    <select id="led">
+      <option value="all">All identified LEDs</option>
+      <option value="power">Power</option>
+      <option value="downstream">Downstream</option>
+      <option value="upstream">Upstream</option>
+      <option value="online">Online</option>
+      <option value="link">Link</option>
+      <option value="voice1">Voice 1</option>
+      <option value="voice2">Voice 2</option>
+      <option value="battery">Battery</option>
+      <option value="downstream_blue">Downstream blue</option>
+      <option value="upstream_blue">Upstream blue</option>
+      <option value="link_blue">Link blue</option>
+    </select>
+    <label for="mode">Mode</label>
+    <select id="mode">
+      <option value="on">On</option>
+      <option value="off">Off</option>
+      <option id="slow" value="slow" disabled>Flash 500 / 500</option>
+      <option id="fast" value="fast" disabled>Flash 250 / 250</option>
+    </select>
+    <button id="test" type="button" disabled>[ TEST 5 SECONDS ]</button>
+  </div>
+  <p id="status" role="status" aria-live="polite">Checking access...</p>
+</main>
+<script>
+const status = document.getElementById("status");
+const testButton = document.getElementById("test");
+const ledNames = ["power", "downstream", "upstream", "online", "link", "voice1", "voice2",
+  "battery", "downstream_blue", "upstream_blue", "link_blue"];
+const flashLeds = new Set(["voice1", "voice2", "battery", "downstream_blue", "upstream_blue", "link_blue"]);
+let previewTimer = null;
+
+function clearPreview() {
+  if (previewTimer !== null) clearInterval(previewTimer);
+  previewTimer = null;
+  for (const name of ledNames) document.getElementById(name).classList.remove("lit");
+}
+
+function showPreview(led, mode) {
+  clearPreview();
+  const started = Date.now();
+  const update = () => {
+    const period = mode === "slow" ? 500 : 250;
+    const lit = mode === "on" || ((mode === "slow" || mode === "fast") &&
+      Math.floor((Date.now() - started) / period) % 2 === 0);
+    for (const name of ledNames) {
+      document.getElementById(name).classList.toggle("lit", lit && (led === "all" || led === name));
+    }
+  };
+  update();
+  previewTimer = setInterval(update, 100);
+}
+
+async function request(options = {}) {
+  const response = await fetch("/cgi-bin/modem-led.cgi", { cache: "no-store", ...options });
+  const data = await response.json();
+  if (!response.ok || !data.ok) throw new Error(data.error || "Modem LED request failed.");
+  return data;
+}
+
+document.getElementById("led").addEventListener("change", () => {
+  const allowed = flashLeds.has(document.getElementById("led").value);
+  document.getElementById("slow").disabled = !allowed;
+  document.getElementById("fast").disabled = !allowed;
+  if (!allowed && ["slow", "fast"].includes(document.getElementById("mode").value)) {
+    document.getElementById("mode").value = "on";
+  }
+});
+
+testButton.addEventListener("click", async () => {
+  const led = document.getElementById("led").value;
+  const mode = document.getElementById("mode").value;
+  testButton.disabled = true;
+  status.classList.remove("error");
+  status.textContent = "Sending temporary test; preview is not a live LED reading.";
+  showPreview(led, mode);
+  try {
+    const result = await request({
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ led, mode }),
+    });
+    status.textContent = result.message;
+  } catch (error) {
+    status.classList.add("error");
+    status.textContent = error.message;
+  } finally {
+    clearPreview();
+    testButton.disabled = false;
+  }
+});
+
+request().then(() => {
+  status.textContent = "Access allowed. Modem availability and physical LED state are unknown.";
+  testButton.disabled = false;
+}).catch(error => {
+  status.classList.add("error");
+  status.textContent = error.message;
+});
+</script>
+</body>
+</html>

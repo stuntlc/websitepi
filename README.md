@@ -194,6 +194,64 @@ script reports a missing Bluetooth microphone rather than restarting Bluetooth
 or PipeWire; the isolated website account also needs separately restricted SSH
 access to the Pi 5 before this feature can work.
 
+## Modem LEDs
+
+The **Modem LEDs** page provides experimental five-second tests for the
+identified modem LED outputs. All outputs can be requested on or off; flash
+modes are limited to those found in the modem's LED configuration. The three
+outputs named blue are shown in blue; other colors are not verified and
+arbitrary RGB colors are not supported. The ASCII display is a requested-mode
+preview, not a reading from the modem.
+
+The existing LED daemon remains running and can override a test. At the end,
+the tool requests off for each tested LED; it cannot read or restore the
+previous indication. Status indicators may be misleading, and a modem reboot
+is possible. The command's exit status does not prove that the LEDs changed.
+Do not use the tool when connection status must be trusted, and keep flashing
+lights away from photosensitive people. If the modem disconnects or cleanup
+fails, inspect it before trying again. A leftover
+`/tmp/websitepi-modem-led.lock` blocks tests rather than allowing overlaps.
+
+Deploy `modem-led.html`, `index.html`, and `cgi-bin/modem-led.cgi` together to
+the Pi 2 website and make the CGI executable. The CGI uses the existing
+trusted-device and same-origin gate and connects to the modem's existing
+Telnet shell. The page and read-only access gate were checked on the target
+website; a valid LED test from the page and its physical effect still need
+verification.
+
+## EYE launcher (Pi 5)
+
+The **EYE** dashboard link opens a new tab with timestamped preparation output.
+It uses the existing `/media/q/STORAGE/gods-eye-view` checkout on Pi 5.
+Each launch refuses local Git changes, fetches the official origin, permits
+only a fast-forward of `main`, runs `npm ci` when locked dependencies/runtime
+change or packages are missing, runs `npm run doctor`, then starts
+the app and verifies HTTP readiness before navigating to `http://10.0.0.50:1337`.
+Ignored API-key/configuration files are preserved. Failed updates remain visible;
+there is no automatic discard, reset, retry loop or success fallback. An install
+or doctor failure after the update leaves the app stopped until corrected.
+
+Pi 5 uses its existing Node runtime at
+`/home/q/.nvm/versions/node/v24.21.0/bin`. Install `eye-control.py` under
+`~/.local/lib/websitepi-eye/`, and install `websitepi-eye.service` and
+`websitepi-eye-prepare.service` in `~/.config/systemd/user/`; reload the user
+manager. User lingering must be enabled to keep the app running without an SSH
+session. The server stays running after closing the tab but is not started on
+boot until requested. Runtime logs: `journalctl --user -u websitepi-eye.service`;
+preparation output/status: `~/.local/state/websitepi-eye/`.
+
+Pi 2 uses `eye-bridge.py` and the `websitepi-eye.socket` /
+`websitepi-eye@.service` system units, following the other trusted CGI bridges.
+Enable the socket and deploy executable `cgi-bin/eye.cgi`, `eye.html` and the
+updated dashboard together. The bridge runs as `q` using existing Pi 5 SSH
+access; the CGI requires a trusted device and same-origin POST to launch.
+The app itself is directly accessible on the LAN, outside the dashboard gate.
+Any LAN client may use configured provider quotas: do not expose it to the
+internet. Rendering is mostly browser-side, but background feeds, file watching
+and server caches can still consume resources without interaction.
+Browser fullscreen requires a user gesture or F11; opening a new tab is not
+permission to force browser fullscreen.
+
 ## Air quality map
 
 The AIR page shows EU stations by default; GLOBAL shows stations from WAQI, and HEAT toggles the Google Air Quality overlay. To keep the map responsive, at most 500 stations within the current view are displayed, spread across the view. Touchscreen phones use a 100-station limit and a road map by default to reduce rendering load; the map type can still be changed. When more stations are available, zoom in to see more detail. The status shows the displayed and total valid stations in view.
@@ -205,6 +263,44 @@ HTTP referrers and APIs in Google Cloud, including the HTTP website hostname.
 The legacy service continues to use `/home/q/.websitepi/google_maps_key`.
 
 ## Security and network status
+
+The dashboard's **NET** button opens a page showing the observed IPv4 default
+routes for the CH6643, Pi 2 and Pi 5, plus the Android ADB user's route lookup.
+A route through the Pi 2 is labelled using its observed default interface;
+neither this nor the phone lookup proves internet or tether connectivity.
+The phone lookup does not send a packet and may not reflect every app's route.
+While NET is open, the overview refreshes every minute. Pi 2 pings the modem,
+Pi 5 and Windows PC on the LAN, and reports its own Ethernet carrier and phone
+ADB connection separately. The modem pings Google DNS (`8.8.8.8`); Pi 2,
+Pi 5 and the Android ADB user ping `google.com`. Results include command output
+and timestamps and are shared across page requests: at most one ping per target
+is started per minute. The Windows PC's internet access and route remain
+unverified without a PC-side helper. A failed ping may be blocked and does not
+prove a device or internet connection is down.
+
+When NET is closed, the passive Pi 2 monitor watches local link and default
+route events. It requests one rate-limited Pi 2 Google ping when it observes a
+transition from a working default link to link or route loss; it does not
+periodically ping. It cannot detect every upstream outage or infer an outage
+from an idle connection. The expandable traceroute runs from Pi 2 to `google.com`
+only when requested, using at most 15 hops and one probe per hop. It can show
+unanswered hops or stop before reaching Google. These diagnostics do not switch
+routes or provide automatic failover.
+
+Deploy `index.html`, `net.html`, `cgi-bin/internet-status.cgi`,
+`cgi-bin/internet-trace.cgi`, and
+`piscripts/internet-route-status.py`, and `piscripts/internet-link-monitor.py`
+together. Make the CGI scripts executable.
+Install `piscripts/websitepi-internet-status.socket` and
+`piscripts/websitepi-internet-status@.service` and
+`piscripts/websitepi-internet-monitor.service` in `/etc/systemd/system`,
+then run `sudo systemctl daemon-reload` and
+`sudo systemctl enable --now websitepi-internet-status.socket websitepi-internet-monitor.service`. The services
+uses the `q` account's existing SSH access to the Pi 5, ADB connection to the
+phone and the modem's existing telnet shell. NET requires the existing
+trusted-device access controls. The ping cache lives in the systemd service's
+`/var/lib/websitepi-internet-status` state directory; apply the updated
+service file and reload systemd when upgrading.
 
 SEC opens on an unscanned map; **RESCAN** scans on demand and shows the updated
 map. SEC uses the top buttons for the map, usage and trust; **TOOLS**

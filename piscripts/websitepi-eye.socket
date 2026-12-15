@@ -1,0 +1,14 @@
+[Unit]
+Description=WebsitePi EYE control socket
+
+[Socket]
+ListenStream=/run/websitepi/eye.sock
+SocketUser=websitepi
+SocketGroup=websitepi
+SocketMode=0600
+Accept=yes
+MaxConnections=4
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

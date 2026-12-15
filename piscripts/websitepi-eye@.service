@@ -1,0 +1,12 @@
+[Unit]
+Description=WebsitePi EYE control bridge
+
+[Service]
+Type=oneshot
+User=q
+Group=q
+ExecStart=/usr/bin/python3 /home/q/websd/piscripts/eye-bridge.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+TimeoutStartSec=30

@@ -1,0 +1,14 @@
+[Unit]
+Description=WebsitePi internet route status socket
+
+[Socket]
+ListenStream=/run/websitepi/internet-status.sock
+SocketUser=websitepi
+SocketGroup=websitepi
+SocketMode=0600
+Accept=yes
+MaxConnections=4
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

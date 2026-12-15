@@ -1,0 +1,8 @@
+[Unit]
+Description=Safely update and launch Gods Eye View
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /home/q/.local/lib/websitepi-eye/eye-control.py prepare
+TimeoutStartSec=2400
+UMask=0077

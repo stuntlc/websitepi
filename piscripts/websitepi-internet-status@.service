@@ -1,0 +1,14 @@
+[Unit]
+Description=WebsitePi read-only internet route status
+
+[Service]
+Type=oneshot
+User=q
+Group=q
+StateDirectory=websitepi-internet-status
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 /home/q/websd/piscripts/internet-route-status.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+TimeoutStartSec=40
